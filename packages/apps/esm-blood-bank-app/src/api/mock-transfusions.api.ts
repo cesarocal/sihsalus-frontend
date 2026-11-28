@@ -1,9 +1,7 @@
-import { validReturnInspection, validReturnReceipt } from '../sections/transfusions/transfusion-return-rules';
 import { inventoryUnitSealCode } from '../sections/inventory/inventory-rules';
 import { withInventoryFixtures } from '../mocks/inventory.mock';
 import type {
   TransfusionRequest,
-  TransfusionReturn,
   TransfusionStatus,
   TransfusionStore,
 } from '../sections/transfusions/transfusions.types';
@@ -122,68 +120,6 @@ export function createMockTransfusionsApi(
       for (const assignment of request.assignments) assignment.active = false;
       persist(state, store, request, provider, 'cancelled');
       return true;
-    },
-    async receiveReturnedUnit(dispatchId, consentDecisionUuid, receipt) {
-      const { state, store } = load();
-      const dispatch = store.bookEntries.find(({ id }) => id === dispatchId);
-      const request = store.requests.find(({ id }) => id === dispatch?.requestId);
-      if (
-        !dispatch ||
-        request?.status !== 'delivered' ||
-        !request.issuedOrder ||
-        !request.assignments.some(({ unit, active }) => active && unit.id === dispatch.unitCode) ||
-        !consentDecisionUuid.trim() ||
-        !validReturnReceipt(receipt) ||
-        store.returns.some((entry) => entry.dispatchId === dispatchId)
-      )
-        throw new Error('INVALID_TRANSFUSION_RETURN_RECEIPT');
-      const record: TransfusionReturn = {
-        dispatchId,
-        consentDecisionUuid,
-        receipt: {
-          ...receipt,
-          returnedBy: receipt.returnedBy.trim(),
-          receivedBy: receipt.receivedBy.trim(),
-          reason: receipt.reason.trim(),
-          at: new Date().toISOString(),
-        },
-      };
-      store.returns.push(record);
-      writeProcessingState(getStorage, { ...state, transfusions: store });
-      return record;
-    },
-    async inspectReturnedUnit(dispatchId, inspection) {
-      const { state, store, units } = load();
-      const entry = store.returns.find((value) => value.dispatchId === dispatchId);
-      const dispatch = store.bookEntries.find(({ id }) => id === dispatchId);
-      if (
-        !entry ||
-        entry.inspection ||
-        !dispatch ||
-        !validReturnInspection(inspection, entry.receipt.administration, dispatch.component)
-      )
-        throw new Error('INVALID_TRANSFUSION_RETURN_INSPECTION');
-      if (inspection.decision === 'approved') {
-        const unit = units.find(({ id }) => id === dispatch.unitCode);
-        const request = store.requests.find(({ id }) => id === dispatch.requestId);
-        if (
-          unit?.status !== 'Devuelta · En evaluación' ||
-          !unit.sealId ||
-          inventoryUnitSealCode(unit) !== dispatch.seal ||
-          !request ||
-          !transfusionCandidate({ ...unit, status: 'APTO' }, { ...request, assignments: [] })
-        )
-          throw new Error('TRANSFUSION_RETURN_STOCK_CONFLICT');
-      }
-      entry.inspection = {
-        ...inspection,
-        inspectedBy: inspection.inspectedBy.trim(),
-        evidence: inspection.evidence.trim(),
-        rejectionReason: inspection.rejectionReason.trim(),
-        at: new Date().toISOString(),
-      };
-      writeProcessingState(getStorage, { ...state, transfusions: store });
-      return entry;
     },
     async saveDraft(id, revision, draft) {
       const { state, store } = load();

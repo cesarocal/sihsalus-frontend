@@ -130,9 +130,10 @@ export function RecipientConsentDocument({
           {t('recipientDeclaration')} {t('freeDecision')}
         </p>
         <div className="fr12-decision">
-          {choice(t('fr12Accept'), record.decision === 'granted')}
-          {choice(t('fr12Decline'), record.decision === 'declined')}
-          {choice(t('fr12Revoke'), record.decision === 'revoked')}
+          {record.decision === 'granted' && choice(t('fr12Accept'), true)}
+          {record.decision === 'declined' && choice(t('fr12Decline'), true)}
+          {record.decision === 'revoked' && choice(t('fr12Revoke'), true)}
+          {record.decision === 'emergency' && t('emergency')}
         </div>
       </section>
       <div className="fr12-signatures">

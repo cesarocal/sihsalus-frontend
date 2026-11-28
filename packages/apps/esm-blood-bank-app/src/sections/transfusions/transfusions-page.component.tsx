@@ -25,14 +25,12 @@ import { hemoPrivileges } from '../hemovigilance/hemovigilance';
 import { BankHemovigilance } from '../hemovigilance/hemovigilance.component';
 import {
   isLocalHemovigilance,
-  listHemovigilance,
   listRecordedDeliveries,
   recordDemoDispatch,
 } from '../hemovigilance/hemovigilance.resource';
 import { IssuedTransfusionOrderDialog } from './issued-transfusion-order-dialog.component';
 import { transfusionBloodGroupLabel } from './transfusion-blood-group';
 import { TransfusionHistory } from './transfusion-history.component';
-import type { ReturnActions } from './transfusion-returns.component';
 import {
   configuredTransfusionOrders,
   type IssuedTransfusionOrder,
@@ -44,14 +42,8 @@ import {
 } from './transfusion-order.resource';
 import { TransfusionWorkflow } from './transfusion-workflow.component';
 import styles from './transfusions.scss';
-import type { TransfusionBookEntry, TransfusionOrder, TransfusionRequest } from './transfusions.types';
-import {
-  comparePriority,
-  priorityKeys,
-  readyForDelivery,
-  transfusionOperatorName,
-  transfusionStatusKeys,
-} from './transfusions-rules';
+import type { TransfusionOrder, TransfusionRequest } from './transfusions.types';
+import { comparePriority, priorityKeys, readyForDelivery, transfusionStatusKeys } from './transfusions-rules';
 import { useTransfusionsTranslation } from './use-transfusions-translation';
 
 const bankOrderRead = [bloodBankPrivileges.module, bloodBankPrivileges.transfusions, 'Get Orders'];
@@ -181,45 +173,6 @@ export function TransfusionsPage({
       : [];
   });
   const canEditOrders = Boolean(readableConfig && userHasAccess('Edit Orders', user));
-  const returnOperator = transfusionOperatorName(session);
-  const verifyReturn = async (dispatch: TransfusionBookEntry, mustBeUnused: boolean) => {
-    const order = issuedById.get(dispatch.requestId)?.order;
-    if (!order || !paperConsent || !verifyDelivery || !canEditOrders) throw new Error('TRANSFUSION_RETURN_CONTEXT');
-    const [[latest], cases] = await Promise.all([
-      listConsent(paperConsent, recipientConsentSubject(order)),
-      listHemovigilance([order]),
-    ]);
-    const unit = cases.find(
-      ({ dispatch: delivered }) =>
-        delivered.unitCode === dispatch.unitCode &&
-        delivered.component === dispatch.component &&
-        Date.parse(delivered.deliveredAt) === Date.parse(dispatch.at),
-    );
-    if (!unit || !latest || !closesTransfusion(latest.decision)) throw new Error('TRANSFUSION_RETURN_CONTEXT');
-    if (mustBeUnused && (unit.sections.conduction?.fields.startTime || unit.sections.report))
-      throw new Error('TRANSFUSION_RETURN_STARTED');
-    return latest;
-  };
-  const receiveReturnedUnit = api.receiveReturnedUnit;
-  const inspectReturnedUnit = api.inspectReturnedUnit;
-  const returnActions: ReturnActions | undefined =
-    canEditOrders && verifyDelivery && paperConsent && returnOperator && receiveReturnedUnit && inspectReturnedUnit
-      ? {
-          operator: returnOperator,
-          async receive(dispatch, receipt) {
-            const latest = await verifyReturn(dispatch, receipt.administration === 'unused');
-            const saved = await receiveReturnedUnit(dispatch.id, latest.uuid, receipt);
-            workspace.reload();
-            return saved;
-          },
-          async inspect(dispatch, inspection) {
-            await verifyReturn(dispatch, inspection.decision === 'approved');
-            const saved = await inspectReturnedUnit(dispatch.id, inspection);
-            workspace.reload();
-            return saved;
-          },
-        }
-      : undefined;
   const rows: InboxRow[] = [
     ...requests
       .filter((request) => !request.issuedOrder)
@@ -519,7 +472,6 @@ export function TransfusionsPage({
           consentClosures={consentClosures}
           returnDispatches={workspace.data?.bookEntries}
           returnRecords={workspace.data?.returns}
-          returnActions={returnActions}
           onClose={() => setArchive(null)}
           t={t}
         />

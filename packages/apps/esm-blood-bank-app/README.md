@@ -32,28 +32,17 @@ El máximo de 500 unidades UTF-16 también se aplica a las observaciones de dete
   de OpenMRS. **Extracción** requiere una decisión otorgada antes de etiquetar
   y de guardar el volumen. Las extracciones históricas siguen consultables.
 - Al emitir el FR08 en **Órdenes**, el sistema abre el FR12. Para consultar
-  o actualizar la decisión de una solicitud existente se usa la flecha de la
-  tarjeta de transfusión. En el flujo regular, Banco de Sangre puede registrar
-  la recepción y requiere un FR12 otorgado para continuar la atención.
+  un registro existente se usa **Consentimiento informado** en la tarjeta de
+  transfusión. El FR12 permite registrar el consentimiento otorgado. En el
+  flujo regular, Banco de Sangre puede registrar la recepción y requiere un
+  FR12 otorgado para continuar la atención.
 - En PC13, la autorización del FR08 habilita el despacho muy urgente antes de
-  las pruebas de compatibilidad. Enfermería verifica el FR12 vigente o una
-  excepción por emergencia previamente documentada por el médico en la historia
-  clínica. La Hoja de conducción conserva el encuentro verificado.
-- La negativa o revocación cierra el FR08 en el módulo y conserva el historial de
-  decisiones. Antes del despacho libera las reservas del inventario de prueba.
-  Después del despacho se mantiene su trazabilidad y la devolución de unidades
-  sin administrar se gestiona por el procedimiento del hospital. Si ya se
-  inició la transfusión, Enfermería registra el término por interrupción y el
-  volumen administrado en la Hoja de conducción.
-- En **Transfusiones → Historial de solicitudes → Ver detalle** de una
-  cancelación con despacho, Banco de Sangre registra la recepción física por
-  unidad y su inspección. La devolución se vincula con la decisión FR12 y el
-  egreso original. Mientras está en evaluación, la unidad se excluye del stock
-  disponible. La aprobación conserva código, sello y vencimiento, y el rechazo
-  deja la unidad elegible para el flujo de eliminación. Este circuito opera en
-  localhost con el inventario de prueba de la pestaña que conserva el egreso.
-  Requiere acceso a Transfusiones, edición de órdenes y lectura de los registros
-  de consentimiento y conducción. El adaptador clínico de stock sigue pendiente.
+  las pruebas de compatibilidad. Enfermería verifica el FR12 vigente y sigue
+  reconociendo las excepciones por emergencia ya registradas.
+- El historial conserva las negativas y revocaciones registradas anteriormente,
+  las entregas originales y, donde existan, los datos de devolución. El regreso
+  físico de unidades se gestiona según el procedimiento del hospital. El
+  adaptador clínico de stock sigue pendiente.
 - La impresión del FR12 sigue la distribución del formato de PRONAHEBAS.
   La impresión se habilita al guardar y muestra la decisión, la fecha y el
   nombre del representante si corresponde. El registro digital se vincula al FR08.

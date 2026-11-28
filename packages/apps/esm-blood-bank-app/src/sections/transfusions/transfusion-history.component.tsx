@@ -10,7 +10,7 @@ import { type ConsentRecord, recipientConsentSubject } from '../consents/paper-c
 import { Fr08Document } from './fr08-document.component';
 import { TransfusionDetails } from './transfusion-details.component';
 import { CompatibilityReport, compatibilityReportPrintCss } from './transfusion-print.component';
-import { type ReturnActions, TransfusionReturns } from './transfusion-returns.component';
+import { TransfusionReturns } from './transfusion-returns.component';
 import styles from './transfusions.scss';
 import type {
   TransfusionBookEntry,
@@ -27,14 +27,13 @@ import {
 
 type ConsentClosure = { order: TransfusionOrder; record: ConsentRecord; dispatched: boolean };
 
-function ConsentClosureDetail({ closure, t }: { closure: ConsentClosure; t: ProcessingTranslate }) {
+function ConsentClosureDetail({ closure }: { closure: ConsentClosure }) {
   const subject = recipientConsentSubject(closure.order);
   const query = usePaperConsent(subject);
   return (
     <>
       <PaperConsentSummary query={query} subject={subject} />
       <PaperConsentHistory records={query.records} />
-      {closure.dispatched && <InlineNotification kind="warning" hideCloseButton title={t('txConsentReturn')} />}
     </>
   );
 }
@@ -46,7 +45,6 @@ export function TransfusionHistory({
   consentClosures = [],
   returnDispatches = [],
   returnRecords = [],
-  returnActions,
   onClose,
   t,
   compatibility = false,
@@ -59,7 +57,6 @@ export function TransfusionHistory({
       consentClosures?: ConsentClosure[];
       returnDispatches?: TransfusionBookEntry[];
       returnRecords?: TransfusionReturnView[];
-      returnActions?: ReturnActions;
     }
   | {
       bookEntries: TransfusionBookEntry[];
@@ -69,7 +66,6 @@ export function TransfusionHistory({
       consentClosures?: never;
       returnDispatches?: never;
       returnRecords?: never;
-      returnActions?: never;
     }
 )) {
   const [search, setSearch] = useState('');
@@ -97,6 +93,9 @@ export function TransfusionHistory({
     compatibility ? item.rounds.some((round) => !!round.completedAt) : item.status === 'delivered',
   );
   const localIds = new Set(localHistory.map((request) => request.order.id));
+  const dispatchedClosures = new Map(
+    consentClosures.filter(({ dispatched }) => dispatched).map((closure) => [closure.order.id, closure]),
+  );
   const filtered: {
     id: string;
     order: TransfusionOrder;
@@ -111,6 +110,7 @@ export function TransfusionHistory({
       at: historyDate(request),
       statusKey: transfusionStatusKeys[request.status],
       request,
+      closure: dispatchedClosures.get(request.order.id),
     })),
     ...recordedDeliveries
       .filter(({ order }) => !localIds.has(order.id))
@@ -120,6 +120,7 @@ export function TransfusionHistory({
         at: deliveredAt,
         statusKey: transfusionStatusKeys.delivered,
         request: undefined,
+        closure: dispatchedClosures.get(order.id),
       })),
     ...consentClosures.map((closure) => ({
       id: `${closure.order.id}/${closure.record.uuid}`,
@@ -146,6 +147,14 @@ export function TransfusionHistory({
         ),
     )
     .sort((a, b) => b.at.localeCompare(a.at));
+  const openClosure = detail ? closureDetail : recordedDetail?.closure;
+  const returnsPanel = openClosure?.dispatched && (
+    <TransfusionReturns
+      dispatches={returnDispatches.filter((entry) => entry.requestId === openClosure.order.id)}
+      records={returnRecords}
+      t={t}
+    />
+  );
   const print = () => {
     if (!detail || !reportReady) return;
     setFailed(false);
@@ -198,8 +207,9 @@ export function TransfusionHistory({
                 {t('txPrintResults')}
               </Button>
             </div>
+            {returnsPanel}
             <TransfusionDetails request={detail} t={t} />
-            {closureDetail && <ConsentClosureDetail closure={closureDetail} t={t} />}
+            {closureDetail && <ConsentClosureDetail closure={closureDetail} />}
             <CompatibilityReport request={detail} t={t} history />
             <section className={styles.panel}>
               <h4>{t('txStateHistory')}</h4>
@@ -216,19 +226,9 @@ export function TransfusionHistory({
             <Button kind="ghost" size="sm" renderIcon={ArrowLeft} onClick={() => setRecordedDetail(undefined)}>
               {t('txBackHistory')}
             </Button>
-            {!recordedDetail.closure?.dispatched && <Fr08Document order={recordedDetail.order} t={t} />}
-            {recordedDetail.closure && <ConsentClosureDetail closure={recordedDetail.closure} t={t} />}
-            {recordedDetail.closure?.dispatched && (
-              <>
-                <TransfusionReturns
-                  dispatches={returnDispatches.filter((entry) => entry.requestId === recordedDetail.order.id)}
-                  records={returnRecords}
-                  actions={returnActions}
-                  t={t}
-                />
-                <Fr08Document order={recordedDetail.order} t={t} />
-              </>
-            )}
+            {returnsPanel}
+            {recordedDetail.closure && <ConsentClosureDetail closure={recordedDetail.closure} />}
+            <Fr08Document order={recordedDetail.order} t={t} />
           </>
         ) : (
           <>

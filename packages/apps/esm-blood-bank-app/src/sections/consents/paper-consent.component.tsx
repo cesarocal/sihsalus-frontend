@@ -1,15 +1,6 @@
-import {
-  Button,
-  Checkbox,
-  InlineLoading,
-  InlineNotification,
-  Select,
-  SelectItem,
-  TextArea,
-  TextInput,
-} from '@carbon/react';
+import { Button, Checkbox, InlineLoading, InlineNotification, Select, SelectItem, TextInput } from '@carbon/react';
 import { Printer } from '@carbon/react/icons';
-import { showSnackbar, useConfig, userHasAccess, useSession } from '@openmrs/esm-framework';
+import { useConfig, userHasAccess, useSession } from '@openmrs/esm-framework';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -199,12 +190,10 @@ export function PaperConsentEditor({
   const [busy, setBusy] = useState(false);
   const [folio, setFolio] = useState('');
   const [date, setDate] = useState(localDateTime);
-  const [decision, setDecision] = useState<ConsentInput['decision'] | ''>('');
+  const [donorDecision, setDonorDecision] = useState<ConsentInput['decision'] | ''>('');
+  const decision = recipient ? 'granted' : donorDecision;
   const [role, setRole] = useState<ConsentInput['signerRole']>('self');
   const [representative, setRepresentative] = useState('');
-  const [reason, setReason] = useState('');
-  const emergency = decision === 'emergency';
-  const closing = recipient && closesTransfusion(decision || undefined);
   const closed = recipient && closesTransfusion(query.latest?.decision);
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState<'saveFailed' | 'printFailed' | 'conflict'>();
@@ -221,14 +210,13 @@ export function PaperConsentEditor({
       ? {
           ...(!recipient ? { folio } : {}),
           decision,
-          signer: emergency ? '' : role === 'self' ? subject.name : representative,
-          signerRole: emergency ? 'physician' : role,
-          ...(emergency || closing ? { reason } : {}),
+          signer: role === 'self' ? subject.name : representative,
+          signerRole: role,
           decidedAt: new Date(timestamp).toISOString(),
         }
       : undefined;
   const savedDecision = query.latest;
-  const canPrint = !busy && !disabled && !printing && (!recipient || Boolean(savedDecision && !decision));
+  const canPrint = !busy && !disabled && !printing && (!recipient || Boolean(savedDecision));
   const canSave =
     canEdit &&
     !disabled &&
@@ -240,7 +228,6 @@ export function PaperConsentEditor({
     confirmed &&
     !!input &&
     validConsentInput(input, subject.kind) &&
-    (!closing || Boolean(reason.trim())) &&
     (decision !== 'revoked' || query.latest?.decision === 'granted');
 
   const save = async () => {
@@ -255,24 +242,12 @@ export function PaperConsentEditor({
       if (recipient) window.dispatchEvent(new Event(recipientConsentChanged));
       await query.read();
       setFolio('');
-      setDecision('');
+      setDonorDecision('');
       setDate(localDateTime());
       setRole('self');
       setRepresentative('');
-      setReason('');
       resetConfirmation();
-      if (closing) {
-        showSnackbar({
-          title: t('closedRequest'),
-          subtitle: t('closedRequestHelp'),
-          kind: 'info',
-          isLowContrast: true,
-          autoClose: true,
-          timeoutInMs: 5000,
-        });
-      } else {
-        notifySuccess(t('saved'));
-      }
+      notifySuccess(t('saved'));
     } catch (failure) {
       const conflicted = failure instanceof Error && failure.message === 'CONSENT_CONFLICT';
       setError(conflicted ? 'conflict' : 'saveFailed');
@@ -326,23 +301,15 @@ export function PaperConsentEditor({
   const confirmation = (
     <Checkbox
       id={`${prefix}-confirmed`}
-      labelText={t(
-        emergency
-          ? 'confirmEmergency'
-          : closing
-            ? 'confirmClosing'
-            : recipient
-              ? 'confirmRecipientPaper'
-              : 'confirmPaper',
-      )}
+      labelText={t(recipient ? 'confirmRecipientPaper' : 'confirmPaper')}
       checked={confirmed}
-      disabled={recipient && (disabled || busy || !query.records || !provider || !decision)}
+      disabled={recipient && (disabled || busy || !query.records || !provider)}
       onChange={(_event, { checked }) => setConfirmed(checked)}
     />
   );
   const saveButton = (
     <Button type="button" size={recipient ? 'lg' : 'sm'} onClick={() => void save()} disabled={!canSave}>
-      {t('save')}
+      {t(recipient ? 'registerRecipient' : 'save')}
     </Button>
   );
   const recipientActions = canEdit && !query.missingContext && (
@@ -365,25 +332,24 @@ export function PaperConsentEditor({
               className={recipient ? styles.recipientFields : styles.fields}
               disabled={disabled || busy || !query.records || !provider}
             >
-              <Select
-                id={`${prefix}-decision`}
-                labelText={t('decision')}
-                value={decision}
-                onChange={(event) => {
-                  resetConfirmation();
-                  setDecision(event.target.value as typeof decision);
-                }}
-              >
-                <SelectItem value="" text={t('selectDecision')} disabled />
-                <SelectItem value="granted" text={t('granted')} />
-                {(subject.kind === 'donor' || query.latest?.decision !== 'granted') && (
+              {recipient ? (
+                <TextInput id={`${prefix}-decision`} labelText={t('decision')} value={t('granted')} readOnly />
+              ) : (
+                <Select
+                  id={`${prefix}-decision`}
+                  labelText={t('decision')}
+                  value={donorDecision}
+                  onChange={(event) => {
+                    resetConfirmation();
+                    setDonorDecision(event.target.value as typeof donorDecision);
+                  }}
+                >
+                  <SelectItem value="" text={t('selectDecision')} disabled />
+                  <SelectItem value="granted" text={t('granted')} />
                   <SelectItem value="declined" text={t('declined')} />
-                )}
-                {subject.kind === 'recipient' && subject.priority === 'veryUrgent' && !query.latest && (
-                  <SelectItem value="emergency" text={t('emergency')} />
-                )}
-                {query.latest?.decision === 'granted' && <SelectItem value="revoked" text={t('revoked')} />}
-              </Select>
+                  {query.latest?.decision === 'granted' && <SelectItem value="revoked" text={t('revoked')} />}
+                </Select>
+              )}
               {!recipient && (
                 <TextInput
                   id={`${prefix}-folio`}
@@ -399,7 +365,7 @@ export function PaperConsentEditor({
               <TextInput
                 id={`${prefix}-date`}
                 type="datetime-local"
-                labelText={t(emergency ? 'emergencyDate' : recipient ? 'signatureDate' : 'decisionDate')}
+                labelText={t(recipient ? 'signatureDate' : 'decisionDate')}
                 max={localDateTime()}
                 value={date}
                 onChange={(event) => {
@@ -407,7 +373,7 @@ export function PaperConsentEditor({
                   setDate(event.target.value);
                 }}
               />
-              {subject.kind === 'recipient' && !emergency && (
+              {recipient && (
                 <Select
                   id={`${prefix}-role`}
                   labelText={t('signerRole')}
@@ -421,33 +387,17 @@ export function PaperConsentEditor({
                   <SelectItem value="representative" text={t('representative')} />
                 </Select>
               )}
-              {!emergency && (
-                <TextInput
-                  id={`${prefix}-name`}
-                  labelText={t('signer')}
-                  value={role === 'self' ? subject.name : representative}
-                  maxLength={200}
-                  readOnly={role === 'self'}
-                  onChange={(event) => {
-                    resetConfirmation();
-                    setRepresentative(event.target.value);
-                  }}
-                />
-              )}
-              {(emergency || closing) && (
-                <TextArea
-                  className={styles.fullRow}
-                  id={`${prefix}-reason`}
-                  labelText={t(emergency ? 'emergencyReason' : 'closingReason')}
-                  rows={3}
-                  maxLength={500}
-                  value={reason}
-                  onChange={(event) => {
-                    resetConfirmation();
-                    setReason(event.target.value);
-                  }}
-                />
-              )}
+              <TextInput
+                id={`${prefix}-name`}
+                labelText={t('signer')}
+                value={role === 'self' ? subject.name : representative}
+                maxLength={200}
+                readOnly={role === 'self'}
+                onChange={(event) => {
+                  resetConfirmation();
+                  setRepresentative(event.target.value);
+                }}
+              />
               {recipient ? (
                 <div className={styles.fullRow}>{confirmation}</div>
               ) : (

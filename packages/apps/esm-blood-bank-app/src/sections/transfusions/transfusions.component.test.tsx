@@ -1,6 +1,6 @@
 import { IbmDevopsTest } from '@carbon/react/icons';
 import { type FetchResponse, openmrsFetch, showSnackbar } from '@openmrs/esm-framework';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -414,7 +414,9 @@ describe('transfusion attention, sample pairing and dispatch UI', () => {
     expect(row).toHaveTextContent(t('txConsentPending'));
     expect(within(row).getByRole('button', { name: t('txAttend') })).toBeEnabled();
     records = [cancelledConsent];
-    window.dispatchEvent(new Event(recipientConsentChanged));
+    await act(async () => {
+      window.dispatchEvent(new Event(recipientConsentChanged));
+    });
     const history = screen.getByRole('button', { name: t('txHistory') });
     await waitFor(() => expect(history).toBeEnabled());
     fireEvent.click(history);
@@ -435,7 +437,7 @@ describe('transfusion attention, sample pairing and dispatch UI', () => {
     expect(dialog.queryByText('FR12-TEST')).not.toBeInTheDocument();
   });
 
-  it('records receipt and inspection from a cancelled dispatch detail', async () => {
+  it('keeps recorded returns read-only in both history details', async () => {
     consentConfig.enabled = true;
     const api = createMockTransfusionsApi();
     if (!api.prepareIssuedRequest) throw new Error('MISSING_ISSUED_WORKFLOW');
@@ -538,26 +540,6 @@ describe('transfusion attention, sample pairing and dispatch UI', () => {
         },
       ],
     };
-    const conduction = {
-      uuid: 'conduction-encounter',
-      patient: issued.patient,
-      encounterType: { uuid: demoMetadata.encounters.conduction },
-      encounterDatetime: original.at,
-      obs: [
-        {
-          concept: { uuid: demoMetadata.text },
-          value: JSON.stringify({
-            version: 1,
-            orderId: issued.uuid,
-            kind: 'conduction',
-            dispatch: { unitCode: code(2) },
-            fields: { startTime: '10:00' },
-            actor: { name: 'Enfermería DEMO' },
-            previous: '',
-          }),
-        },
-      ],
-    };
     vi.mocked(openmrsFetch).mockImplementation(async (url) => {
       const path = String(url);
       const data = path.includes('/order?')
@@ -569,62 +551,50 @@ describe('transfusion attention, sample pairing and dispatch UI', () => {
                 ? [consent]
                 : path.includes(demoMetadata.encounters.dispatch)
                   ? [dispatch]
-                  : [dispatch, conduction],
+                  : [],
             };
       return { data } as FetchResponse<unknown>;
     });
-    render(<TransfusionsPage api={api} orderConfig={fr08Config} />);
+    const historicalApi = {
+      ...api,
+      async list() {
+        return {
+          ...(await api.list()),
+          returns: [
+            {
+              dispatchId: original.id,
+              consentDecisionUuid: consent.uuid,
+              receipt: {
+                returnedBy: 'Enfermería DEMO',
+                receivedBy: 'Rosa Calderón',
+                reason: 'Devolución histórica',
+                administration: 'unused' as const,
+                at: original.at,
+              },
+            },
+          ],
+        };
+      },
+    };
+    render(<TransfusionsPage api={historicalApi} orderConfig={fr08Config} />);
     const history = screen.getByRole('button', { name: t('txHistory') });
     await waitFor(() => expect(history).toBeEnabled());
     fireEvent.click(history);
     const dialog = within(await screen.findByRole('dialog', { name: t('txHistory') }));
     const closure = dialog.getByRole('row', { name: /ORD-44.*Cancelada por revocación/ });
-    expect(dialog.getByRole('row', { name: /ORD-44.*Atendida/ })).toBeInTheDocument();
     fireEvent.click(within(closure).getByRole('button', { name: t('txViewDetail') }));
-    const region = within(await dialog.findByRole('region', { name: t('txReturnUnits') }));
-    const card = region.getByRole('heading', { name: code(1) }).closest('article');
-    if (!card) throw new Error('MISSING_RETURN_CARD');
-    const controls = within(card);
-    fireEvent.click(controls.getByRole('button', { name: t('txRegisterReturn') }));
-    expect(controls.getByLabelText(t('txReturnReceivedBy'))).toHaveValue('Rosa Calderón');
-    fireEvent.change(controls.getByLabelText(t('txReturnReturnedBy')), { target: { value: 'Enfermería DEMO' } });
-    fireEvent.change(controls.getByLabelText(t('txReturnAdministration')), { target: { value: 'unused' } });
-    fireEvent.click(controls.getByRole('button', { name: t('txReturnSaveReceipt') }));
-    expect(await controls.findByText(t('txReturnInspection'))).toBeVisible();
-    expect((await api.list()).units.find(({ id }) => id === code(1))?.status).toBe('Devuelta · En evaluación');
-    fireEvent.click(controls.getByRole('button', { name: t('txReturnInspect') }));
-    fireEvent.change(controls.getByLabelText(t('txReturnDecision')), { target: { value: 'approved' } });
-    const approve = controls.getByRole('button', { name: t('txReturnApprove') });
-    expect(approve).toBeDisabled();
-    for (const key of [
-      'txReturnUnusedVerified',
-      'txReturnIntact',
-      'txReturnIdentity',
-      'txReturnSegment',
-      'txReturnConservation',
-    ]) {
-      fireEvent.click(controls.getByRole('checkbox', { name: t(key) }));
-    }
-    fireEvent.change(controls.getByLabelText(t('txReturnTemperatureMin')), { target: { value: '2' } });
-    fireEvent.change(controls.getByLabelText(t('txReturnTemperatureMax')), { target: { value: '7' } });
-    fireEvent.change(controls.getByLabelText(t('txReturnEvidence')), {
-      target: { value: 'Registro de transporte DEMO' },
-    });
-    fireEvent.click(approve);
-    expect(await controls.findByText(t('txReturnApproved'))).toBeVisible();
-    const workspace = await api.list();
-    expect(workspace.units.find(({ id }) => id === code(1))?.status).toBe('APTO');
-    expect(workspace.units.find(({ id }) => id === code(2))).toBeUndefined();
-    expect(workspace.bookEntries).toEqual(bookEntries);
-    const sibling = region.getByRole('heading', { name: code(2) }).closest('article');
-    if (!sibling) throw new Error('MISSING_SECOND_RETURN_CARD');
-    const siblingControls = within(sibling);
-    fireEvent.click(siblingControls.getByRole('button', { name: t('txRegisterReturn') }));
-    fireEvent.change(siblingControls.getByLabelText(t('txReturnReturnedBy')), { target: { value: 'Enfermería DEMO' } });
-    fireEvent.change(siblingControls.getByLabelText(t('txReturnAdministration')), { target: { value: 'unused' } });
-    fireEvent.click(siblingControls.getByRole('button', { name: t('txReturnSaveReceipt') }));
-    expect(await siblingControls.findByText(t('txReturnStartedError'))).toBeVisible();
-    expect((await api.list()).returns).toHaveLength(1);
+    const returned = within(dialog.getByRole('region', { name: t('txReturnHistory') }));
+    expect(returned.getByRole('heading', { name: code(1) })).toBeInTheDocument();
+    expect(returned.queryByRole('heading', { name: code(2) })).not.toBeInTheDocument();
+    expect(returned.queryByRole('button')).not.toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('button', { name: t('txBackHistory') }));
+
+    const attended = dialog.getByRole('row', { name: /ORD-44.*Atendida/ });
+    fireEvent.click(within(attended).getByRole('button', { name: t('txViewDetail') }));
+    const historyDetail = within(dialog.getByRole('region', { name: t('txReturnHistory') }));
+    expect(historyDetail.getByText('Devolución histórica')).toBeVisible();
+    expect(historyDetail.queryByRole('button')).not.toBeInTheDocument();
+    expect((await api.list()).bookEntries).toEqual(bookEntries);
   });
 
   it('puts an issued request with a persisted dispatch in history when the tab has no local delivery record', async () => {
