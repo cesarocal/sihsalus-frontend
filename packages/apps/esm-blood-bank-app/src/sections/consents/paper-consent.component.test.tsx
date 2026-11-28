@@ -71,7 +71,7 @@ it('prints the FR12 with the saved decision, signature date, and representative'
   expect(markup).toContain('<span class="fr12-mark">×</span>Femenino');
   expect(markup).toContain('Huella digital');
   expect(markup).toContain('<span class="fr12-mark">×</span>Autorizo la transfusión');
-  expect(markup).toContain('<span class="fr12-mark"></span>Revoco mi consentimiento');
+  expect(markup).not.toContain('Revoco mi consentimiento');
   expect(markup).toContain('class="fr12-representative">Carmen López Flores');
   expect(markup).toContain('Firma y sello del médico solicitante');
   expect(markup).not.toMatch(/folio/i);
@@ -97,10 +97,12 @@ it('enables printing only after the FR12 decision is verified and saved', async 
     return savedConsent;
   });
   render(<PaperConsentEditor subject={recipient} />);
-  const formDecision = screen.getByRole('combobox', { name: 'Decisión' });
+  const formDecision = screen.getByRole('textbox', { name: 'Decisión' });
   await waitFor(() => expect(formDecision).toBeEnabled());
-  fireEvent.change(formDecision, { target: { value: 'granted' } });
-  const save = screen.getByRole('button', { name: 'Guardar decisión' });
+  expect(formDecision).toHaveValue('Otorgado');
+  expect(formDecision).toHaveAttribute('readonly');
+  expect(screen.queryByRole('combobox', { name: 'Decisión' })).not.toBeInTheDocument();
+  const save = screen.getByRole('button', { name: 'Registrar consentimiento' });
   const verify = screen.getByRole('checkbox', { name: 'Verifiqué la firma del documento y la decisión registrada.' });
   expect(screen.getByLabelText('Fecha y hora de firma')).toBeEnabled();
   expect(screen.queryByLabelText(/folio/i)).not.toBeInTheDocument();
@@ -122,9 +124,7 @@ it('enables printing only after the FR12 decision is verified and saved', async 
   expect(decision).toMatchObject({ decision: 'granted', signerRole: 'self' });
   expect(decision).not.toHaveProperty('folio');
   await waitFor(() => expect(print).toBeEnabled());
-  expect(verify).toBeDisabled();
-  fireEvent.change(formDecision, { target: { value: 'revoked' } });
-  expect(print).toBeDisabled();
+  expect(verify).not.toBeChecked();
 });
 
 it('lists past FR12 decisions from oldest to newest without replaying the cancellation notice', async () => {
@@ -141,7 +141,7 @@ it('lists past FR12 decisions from oldest to newest without replaying the cancel
   render(<PaperConsentEditor subject={recipient} />);
 
   await waitFor(() => expect(screen.getByRole('button', { name: 'Imprimir consentimiento' })).toBeEnabled());
-  expect(screen.queryByText('Solicitud cancelada')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Registrar consentimiento' })).toBeDisabled();
   expect(showSnackbar).not.toHaveBeenCalled();
   expect(screen.queryByRole('heading', { name: 'EG05 - FR12: Consentimiento informado del receptor' })).toBeNull();
   fireEvent.click(screen.getByText('Historial de decisiones'));
@@ -149,46 +149,4 @@ it('lists past FR12 decisions from oldest to newest without replaying the cancel
     'Otorgado',
     'Revocado',
   ]);
-});
-
-it.each([
-  ['declined', []],
-  ['revoked', [savedConsent]],
-] as const)('shows one auto-closing notification after saving an FR12 decision of %s', async (decision, history) => {
-  vi.mocked(listConsent).mockResolvedValue([...history]);
-  const cancellation = {
-    ...savedConsent,
-    uuid: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
-    decision,
-    reason: 'Motivo de prueba',
-  };
-  vi.mocked(saveConsent).mockImplementationOnce(async () => {
-    vi.mocked(listConsent).mockResolvedValue([cancellation, ...history]);
-    return cancellation;
-  });
-  const { unmount } = render(<PaperConsentEditor subject={recipient} />);
-  const field = screen.getByRole('combobox', { name: 'Decisión' });
-  await waitFor(() => expect(field).toBeEnabled());
-  fireEvent.change(field, { target: { value: decision } });
-  fireEvent.change(screen.getByLabelText('Motivo o circunstancia de la negativa o revocación'), {
-    target: { value: 'Motivo de prueba' },
-  });
-  fireEvent.click(screen.getByRole('checkbox', { name: /Esta decisión cancela la solicitud/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar decisión' }));
-
-  await waitFor(() => expect(showSnackbar).toHaveBeenCalledTimes(1));
-  expect(showSnackbar).toHaveBeenCalledWith(
-    expect.objectContaining({
-      title: 'Solicitud cancelada',
-      subtitle: 'El FR08 y las decisiones del FR12 se conservan en el historial.',
-      autoClose: true,
-      timeoutInMs: 5000,
-    }),
-  );
-  expect(screen.queryByText('Solicitud cancelada')).not.toBeInTheDocument();
-
-  unmount();
-  render(<PaperConsentEditor subject={recipient} />);
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Imprimir consentimiento' })).toBeEnabled());
-  expect(showSnackbar).toHaveBeenCalledTimes(1);
 });

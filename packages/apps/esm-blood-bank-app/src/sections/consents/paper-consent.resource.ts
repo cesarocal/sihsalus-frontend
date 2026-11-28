@@ -269,8 +269,7 @@ export async function saveConsent(
     !validConsentInput(input, subject.kind) ||
     !isClinicalUuid(providerUuid) ||
     !isClinicalUuid(operation) ||
-    (input.decision === 'emergency' && (subject.kind !== 'recipient' || subject.priority !== 'veryUrgent')) ||
-    (subject.kind === 'recipient' && closesTransfusion(input.decision) && !input.reason?.trim())
+    (subject.kind === 'recipient' && input.decision !== 'granted')
   )
     throw new Error('CONSENT_INVALID_INPUT');
   const entries = await consentEncounters(metadata, subject);
@@ -281,8 +280,7 @@ export async function saveConsent(
     latest?.uuid !== previous ||
     (latest && Date.parse(input.decidedAt) < Date.parse(latest.decidedAt)) ||
     (input.decision === 'revoked' && latest?.decision !== 'granted') ||
-    (subject.kind === 'recipient' && closesTransfusion(latest?.decision)) ||
-    (input.decision === 'emergency' && Boolean(latest))
+    (subject.kind === 'recipient' && closesTransfusion(latest?.decision))
   )
     throw new Error('CONSENT_CONFLICT');
   const visit = await readVisit(subject);

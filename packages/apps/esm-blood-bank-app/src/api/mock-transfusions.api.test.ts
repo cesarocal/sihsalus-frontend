@@ -3,11 +3,7 @@ import { withInventoryFixtures } from '../mocks/inventory.mock';
 import { disposalOperation } from '../sections/inventory/inventory-test-fixtures';
 import type { ComponentType } from '../sections/laboratory/fractionation/fractionation.types';
 import { localDateTime } from '../sections/laboratory/screening/screening-rules';
-import type {
-  TransfusionRequest,
-  TransfusionReturnInspection,
-  TransfusionReturnReceipt,
-} from '../sections/transfusions/transfusions.types';
+import type { TransfusionRequest, TransfusionReturn } from '../sections/transfusions/transfusions.types';
 import {
   comparePriority,
   compatibilityNeedsCommunication,
@@ -83,28 +79,28 @@ const pickup = (request: TransfusionRequest) => ({
   releaseVerified: true,
 });
 
-const receipt: TransfusionReturnReceipt = {
-  returnedBy: 'Profesional que devuelve DEMO',
-  receivedBy: 'Profesional que recibe DEMO',
-  reason: 'Revocación del FR12',
-  administration: 'unused',
-};
-const inspection: TransfusionReturnInspection = {
-  decision: 'approved',
-  inspectedBy: 'Profesional que inspecciona DEMO',
-  notAdministered: true,
-  intact: true,
-  segmentAttached: true,
-  identityVerified: true,
-  conservationVerified: true,
-  minimumTemperature: '1',
-  maximumTemperature: '10',
-  evidence: 'Registro validado de transporte DEMO',
-  rejectionReason: '',
-};
+const historicalReturn = (dispatchId: string): TransfusionReturn => ({
+  dispatchId,
+  consentDecisionUuid: 'fr12-revoked',
+  receipt: {
+    returnedBy: 'Profesional que devuelve DEMO',
+    receivedBy: 'Profesional que recibe DEMO',
+    reason: 'Revocación del FR12',
+    administration: 'unused',
+    at: new Date().toISOString(),
+  },
+});
+
+function storeHistoricalReturn(entry: TransfusionReturn) {
+  const state = readProcessingState(() => sessionStorage);
+  if (!state.transfusions) throw new Error('MISSING_TRANSFUSION_STATE');
+  state.transfusions.returns = [entry];
+  writeProcessingState(() => sessionStorage, state);
+}
+
 async function issuedDelivery() {
   const api = createMockTransfusionsApi();
-  if (!api.prepareIssuedRequest || !api.receiveReturnedUnit || !api.inspectReturnedUnit) {
+  if (!api.prepareIssuedRequest) {
     throw new Error('MISSING_RETURN_FIXTURE_SUPPORT');
   }
   const { order } = (await api.list()).requests[0];
@@ -118,8 +114,6 @@ async function issuedDelivery() {
     api,
     delivered,
     dispatches,
-    receive: api.receiveReturnedUnit,
-    inspect: api.inspectReturnedUnit,
   };
 }
 
@@ -207,29 +201,34 @@ describe('regular transfusion attention and compatibility shared stock', () => {
     );
   });
 
-  it('holds a returned unit until approval and keeps the original delivery through a new assignment', async () => {
-    const { api, delivered, dispatches, receive, inspect } = await issuedDelivery();
+  it('keeps the stock impact of historical pending and approved returns and preserves the original delivery', async () => {
+    const { api, delivered, dispatches } = await issuedDelivery();
     const inventory = createMockInventoryApi();
     const [dispatch] = dispatches;
     expect((await inventory.list()).units.some(({ id }) => id === dispatch.unitCode)).toBe(false);
-    const returned = await receive(dispatch.id, 'fr12-revoked', receipt);
-    expect(returned).toMatchObject({ dispatchId: dispatch.id, consentDecisionUuid: 'fr12-revoked', receipt });
-    await expect(receive(dispatch.id, 'fr12-revoked', receipt)).rejects.toThrow('INVALID_TRANSFUSION_RETURN_RECEIPT');
+    const returned = historicalReturn(dispatch.id);
+    storeHistoricalReturn(returned);
     const received = (await api.list()).units.find(({ id }) => id === dispatch.unitCode);
     expect(received).toMatchObject({ status: 'Devuelta · En evaluación', canDispose: false });
     if (!received) throw new Error('MISSING_RETURN_UNIT');
     expect(transfusionCandidate(received, delivered)).toBe(false);
-    await expect(inspect(dispatch.id, { ...inspection, maximumTemperature: '10.1' })).rejects.toThrow(
-      'INVALID_TRANSFUSION_RETURN_INSPECTION',
-    );
-    await expect(inspect(dispatch.id, { ...inspection, segmentAttached: false })).rejects.toThrow(
-      'INVALID_TRANSFUSION_RETURN_INSPECTION',
-    );
-    expect((await inventory.list()).units.find(({ id }) => id === dispatch.unitCode)?.status).toBe(
-      'Devuelta · En evaluación',
-    );
-    const accepted = await inspect(dispatch.id, inspection);
-    expect(accepted.inspection?.decision).toBe('approved');
+    storeHistoricalReturn({
+      ...returned,
+      inspection: {
+        decision: 'approved',
+        inspectedBy: 'Banco QA',
+        notAdministered: true,
+        intact: true,
+        segmentAttached: true,
+        identityVerified: true,
+        conservationVerified: true,
+        minimumTemperature: '2',
+        maximumTemperature: '7',
+        evidence: 'Registro DEMO',
+        rejectionReason: '',
+        at: new Date().toISOString(),
+      },
+    });
     expect((await inventory.list()).units.find(({ id }) => id === dispatch.unitCode)).toMatchObject({
       id: dispatch.unitCode,
       status: 'APTO',
@@ -251,13 +250,27 @@ describe('regular transfusion attention and compatibility shared stock', () => {
     expect(next.bookEntries).toEqual(dispatches);
   });
 
-  it('blocks reissue of a used return and keeps its disposal linked from the return history', async () => {
-    const { api, dispatches, receive, inspect } = await issuedDelivery();
+  it('keeps recorded rejected returns out of available stock and preserves their disposal history', async () => {
+    const { api, dispatches } = await issuedDelivery();
     const inventory = createMockInventoryApi();
     const [dispatch] = dispatches;
-    await receive(dispatch.id, 'fr12-revoked', { ...receipt, administration: 'started' });
-    await expect(inspect(dispatch.id, inspection)).rejects.toThrow('INVALID_TRANSFUSION_RETURN_INSPECTION');
-    await inspect(dispatch.id, { ...inspection, decision: 'rejected', rejectionReason: 'Bolsa utilizada' });
+    storeHistoricalReturn({
+      ...historicalReturn(dispatch.id),
+      inspection: {
+        decision: 'rejected',
+        inspectedBy: 'Banco QA',
+        notAdministered: false,
+        intact: false,
+        segmentAttached: false,
+        identityVerified: false,
+        conservationVerified: false,
+        minimumTemperature: '',
+        maximumTemperature: '',
+        evidence: '',
+        rejectionReason: 'Bolsa utilizada',
+        at: new Date().toISOString(),
+      },
+    });
     const unit = (await inventory.list()).units.find(({ id }) => id === dispatch.unitCode);
     expect(unit).toMatchObject({ status: 'No apta para reemisión', canDispose: true });
     if (!unit) throw new Error('MISSING_RETURN_UNIT');

@@ -101,7 +101,7 @@ describe('paper consent encounters', () => {
     expect(fetch.mock.calls.some(([, options]) => options?.method === 'POST')).toBe(false);
   });
 
-  it('records a documented emergency separately from the signed FR12 for a very urgent order', async () => {
+  it('reads legacy emergency exceptions and rejects non-grant FR12 writes', async () => {
     const emergency: ConsentInput = {
       decision: 'emergency',
       folio: '',
@@ -115,12 +115,23 @@ describe('paper consent encounters', () => {
       'CONSENT_INVALID_INPUT',
     );
     expect(fetch).not.toHaveBeenCalled();
-    fetch.mockResolvedValueOnce(response({ results: [] }));
-    fetch.mockResolvedValueOnce(response({ patient, location, visit }));
-    fetch.mockResolvedValueOnce(response({ patient, location }));
-    fetch.mockResolvedValueOnce(response({ uuid: uuid(10) }));
-    fetch.mockResolvedValueOnce(response({ results: [row(10, veryUrgent, emergency, uuid(102))] }));
-    const record = await saveConsent(metadata, veryUrgent, emergency, provider.uuid, uuid(102));
+    await expect(saveConsent(metadata, veryUrgent, emergency, provider.uuid, uuid(102))).rejects.toThrow(
+      'CONSENT_INVALID_INPUT',
+    );
+    for (const decision of ['declined', 'revoked'] as const) {
+      await expect(
+        saveConsent(
+          metadata,
+          recipient,
+          { ...granted, decision, reason: 'Constancia escrita' },
+          provider.uuid,
+          uuid(103),
+        ),
+      ).rejects.toThrow('CONSENT_INVALID_INPUT');
+    }
+    expect(fetch).not.toHaveBeenCalled();
+    fetch.mockResolvedValue(response({ results: [row(10, veryUrgent, emergency, uuid(102))] }));
+    const [record] = await listConsent(metadata, veryUrgent);
     expect(record).toMatchObject({
       decision: 'emergency',
       provider: provider.display,

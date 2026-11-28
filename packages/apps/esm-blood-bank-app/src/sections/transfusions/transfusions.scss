@@ -954,9 +954,7 @@
   }
 }
 
-.returnFacts,
-.returnFields,
-.returnChecklist {
+.returnFacts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: layout.$spacing-04 layout.$spacing-05;
@@ -973,43 +971,4 @@
     @include type.type-style("body-compact-01");
     overflow-wrap: anywhere;
   }
-}
-
-.returnEditor {
-  display: grid;
-  gap: layout.$spacing-04;
-  margin-block-start: layout.$spacing-05;
-  padding: layout.$spacing-05;
-  background: var(--cds-layer-01, #f4f4f4);
-  border: 1px solid var(--cds-border-subtle, #e0e0e0);
-
-  h5 {
-    @include type.type-style("heading-compact-02");
-  }
-
-  fieldset {
-    display: grid;
-    gap: layout.$spacing-04;
-    min-inline-size: 0;
-  }
-
-  :global(.cds--inline-notification) {
-    max-inline-size: none;
-  }
-}
-
-.returnChecklist {
-  background: var(--cds-layer, #fff);
-  padding: layout.$spacing-04;
-}
-
-.returnActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: layout.$spacing-03;
-}
-
-.returnCard > .returnActions {
-  margin-block-start: layout.$spacing-04;
 }

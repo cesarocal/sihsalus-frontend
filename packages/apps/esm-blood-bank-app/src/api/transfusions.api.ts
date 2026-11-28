@@ -5,9 +5,6 @@ import type {
   TransfusionDraft,
   TransfusionOrder,
   TransfusionRequest,
-  TransfusionReturn,
-  TransfusionReturnInspection,
-  TransfusionReturnReceipt,
   TransfusionReturnView,
   TransfusionWorkspace,
 } from '../sections/transfusions/transfusions.types';
@@ -19,12 +16,6 @@ export interface TransfusionsApi {
   /** Starts the bank workflow for an issued OpenMRS order. */
   prepareIssuedRequest?(order: TransfusionOrder): Promise<TransfusionRequest>;
   cancelIssuedRequest?(id: string, decision: NonNullable<TransfusionRequest['consentClosure']>): Promise<boolean>;
-  receiveReturnedUnit?(
-    dispatchId: string,
-    consentDecisionUuid: string,
-    receipt: TransfusionReturnReceipt,
-  ): Promise<TransfusionReturn>;
-  inspectReturnedUnit?(dispatchId: string, inspection: TransfusionReturnInspection): Promise<TransfusionReturn>;
   saveDraft(id: string, revision: number, draft: TransfusionDraft): Promise<TransfusionRequest>;
   review(id: string, revision: number, draft: TransfusionDraft): Promise<TransfusionRequest>;
   saveSample(id: string, revision: number, sample: RecipientSample): Promise<TransfusionRequest>;
@@ -55,8 +46,6 @@ export const transfusionEndpoints = {
   deliver: '/ws/rest/v1/bloodbank/transfusion-requests/:uuid/deliver',
   cancellation: '/ws/rest/v1/bloodbank/transfusion-requests/:uuid/cancellation',
   returns: '/ws/rest/v1/bloodbank/transfusion-returns',
-  returnReceipt: '/ws/rest/v1/bloodbank/transfusion-returns/:uuid/receipt',
-  returnInspection: '/ws/rest/v1/bloodbank/transfusion-returns/:uuid/inspection',
 } as const;
 
 async function clinicalRequest<T>(path: string, id?: string, method = 'GET', body?: object): Promise<T> {
@@ -87,13 +76,6 @@ export const openmrsTransfusionsApi: TransfusionsApi = {
     });
     return result.cancelled;
   },
-  receiveReturnedUnit: (dispatchId, consentDecisionUuid, receipt) =>
-    clinicalRequest<TransfusionReturn>(transfusionEndpoints.returnReceipt, dispatchId, 'POST', {
-      consentDecisionUuid,
-      receipt,
-    }),
-  inspectReturnedUnit: (dispatchId, inspection) =>
-    clinicalRequest<TransfusionReturn>(transfusionEndpoints.returnInspection, dispatchId, 'POST', inspection),
   saveDraft: (id, revision, draft) =>
     clinicalRequest<TransfusionRequest>(transfusionEndpoints.draft, id, 'PUT', { revision, draft }),
   review: (id, revision, draft) =>

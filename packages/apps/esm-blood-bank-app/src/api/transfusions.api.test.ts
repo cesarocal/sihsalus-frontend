@@ -59,19 +59,34 @@ describe('native FR08 adapter', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it('records receipt and inspection against the dispatched detail rather than the request', async () => {
-    const receipt = { returnedBy: 'Test', receivedBy: 'Test', reason: 'Test', administration: 'unused' } as const;
-    const decisionUuid = '61e04227-31e2-4fdc-bc23-cb8ab1941cd3';
-    const dispatch = 'dispatch/detail';
-    const saved = { receipt: { ...receipt, at: '2026-11-22T17:00:00Z' }, dispatchId: dispatch };
-    replyWith(saved);
-    expect(await openmrsTransfusionsApi.receiveReturnedUnit?.(dispatch, decisionUuid, receipt)).toEqual(saved);
-    expect(fetchMock).toHaveBeenLastCalledWith('/ws/rest/v1/bloodbank/transfusion-returns/dispatch%2Fdetail/receipt', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: { consentDecisionUuid: decisionUuid, receipt },
-      rejectOnAuthFailure: true,
-    });
+  it('loads existing unit returns by dispatch detail UUID without writing to the OMOD', async () => {
+    const dispatchId = 'd501367c-9f1c-44a9-a947-1c08e735be7d';
+    const workspace = {
+      requests: [prepared],
+      units: [],
+      bookEntries: [{ id: dispatchId, requestId: issuedOrderUuid }],
+    };
+    const returns = [
+      {
+        dispatchId,
+        consentDecisionUuid: '61e04227-31e2-4fdc-bc23-cb8ab1941cd3',
+        receipt: {
+          returnedBy: 'Test',
+          receivedBy: 'Test',
+          reason: 'Historical test return',
+          administration: 'unused',
+          at: '2026-11-22T17:00:00Z',
+        },
+      },
+    ];
+    replyWith(workspace);
+    replyWith(returns);
+
+    expect(await openmrsTransfusionsApi.list()).toEqual({ ...workspace, returns });
+    expect(fetchMock.mock.calls).toEqual([
+      [base, { method: 'GET', rejectOnAuthFailure: true }],
+      ['/ws/rest/v1/bloodbank/transfusion-returns', { method: 'GET', rejectOnAuthFailure: true }],
+    ]);
   });
 
   it('sends draft, review, sample, unit assignment and dispatch with the revision from the prior response', async () => {
