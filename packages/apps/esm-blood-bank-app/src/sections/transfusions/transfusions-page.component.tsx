@@ -84,12 +84,11 @@ export function TransfusionsPage({
   useMockData?: boolean;
 }) {
   const t = useTransfusionsTranslation();
-  const session = useSession();
-  const { authenticated, user } = session;
+  const { authenticated, user } = useSession();
   const { paperConsent } = useConfig<BloodBankConfig>();
   const configured = configuredTransfusionOrders(orderConfig) ? orderConfig : undefined;
   const readableConfig = authenticated && configured && userHasAccess(bankOrderRead, user) ? configured : undefined;
-  const loadWorkspace = useMockData || !configured;
+  const loadWorkspace = useMockData || Boolean(api.prepareIssuedRequest && readableConfig) || !configured;
   const verifyDelivery = Boolean(readableConfig && isLocalHemovigilance(useMockData));
   const load = useCallback(() => api.list(), [api]);
   const workspace = useProcessingData(load, loadWorkspace);
@@ -150,7 +149,7 @@ export function TransfusionsPage({
   const archiveUnavailable = loading || (!readableConfig && (!loadWorkspace || workspaceFailed));
   const issued = readableConfig && !ordersFailed ? (orders.data?.issued ?? []) : [];
   const canInvestigate = Boolean(
-    readableConfig && isLocalHemovigilance(useMockData) && userHasAccess(hemoPrivileges.bank, user),
+    readableConfig && (!useMockData || isLocalHemovigilance(useMockData)) && userHasAccess(hemoPrivileges.bank, user),
   );
   const issuedById = new Map(issued.map((item) => [item.order.id, item]));
   const requests = loadWorkspace && !workspaceFailed ? (workspace.data?.requests ?? []) : [];
@@ -193,7 +192,7 @@ export function TransfusionsPage({
           !paperConsent || !isClinicalUuid(item.order.id) || Boolean(orders.data?.consents?.has(item.order.id));
         const canReceive = canEditOrders && canCheckConsent && !closed && !item.stopped && !item.fulfillerStatus;
         const canPrepare = Boolean(
-          useMockData &&
+          (useMockData || canEditOrders) &&
             canCheckConsent &&
             !closed &&
             !workspaceFailed &&
@@ -281,7 +280,10 @@ export function TransfusionsPage({
         }
       }
       if (item.request) setActive(item.request);
-      else if (api.prepareIssuedRequest) setActive(await api.prepareIssuedRequest(item.order));
+      else if (api.prepareIssuedRequest) {
+        setActive(await api.prepareIssuedRequest(item.order));
+        reloadWorkspace();
+      }
     } catch {
       setPrepareFailed('txSaveFailed');
     } finally {
@@ -445,7 +447,7 @@ export function TransfusionsPage({
           onDelivered={verifyDelivery ? recordDemoDispatch : undefined}
           onSaved={() => {
             workspace.reload();
-            if (verifyDelivery) reloadOrders();
+            if (verifyDelivery || !useMockData) reloadOrders();
           }}
           onClose={() => {
             setActive(null);

@@ -147,10 +147,10 @@ export function TransfusionHistory({
         ),
     )
     .sort((a, b) => b.at.localeCompare(a.at));
-  const openClosure = detail ? closureDetail : recordedDetail?.closure;
-  const returnsPanel = openClosure?.dispatched && (
+  const returnOrderId = detail?.order.id ?? recordedDetail?.order.id;
+  const returnsPanel = returnOrderId && (
     <TransfusionReturns
-      dispatches={returnDispatches.filter((entry) => entry.requestId === openClosure.order.id)}
+      dispatches={returnDispatches.filter((entry) => entry.requestId === returnOrderId)}
       records={returnRecords}
       t={t}
     />
