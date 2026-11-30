@@ -1,18 +1,19 @@
+import { newCollection } from '../../../test/doubles/processing-fixtures';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import spanish from '../../../translations/es.json';
-import { createMockApplicantSelectionApi } from '../../api/mock-applicant-selection.api';
-import { createMockProcessingApi } from '../../api/mock-blood-bank-processing.api';
+import { createMockApplicantSelectionApi } from '../../../test/doubles/api/mock-applicant-selection.api';
+import { createMockProcessingApi } from '../../../test/doubles/api/mock-blood-bank-processing.api';
 import { CollectionPage } from './collection-page.component';
 import { CollectionLabelDocument, DonationCertificateDocument } from './collection-documents.component';
-import { collectionReactionIdentity, newCollection } from './collection-rules';
+import { collectionReactionIdentity } from './collection-rules';
 import { DonorReactionPrint } from './donor-reaction-document.component';
-import { applicationsMock } from '../../mocks/applicant-selection.mock';
+import { applicationsMock } from '../../../test/doubles/mocks/applicant-selection.mock';
 import { CollectionWorkflow } from './collection-workflow.component';
 import { ScreeningPage } from '../laboratory/screening/screening-page.component';
-import { screeningResultsFixture } from '../laboratory/screening/screening-test-fixtures';
+import { screeningResultsFixture } from '../../../test/doubles/sections/laboratory/screening/screening-test-fixtures';
 import { screeningSpecialties, screeningTests } from '../laboratory/screening/screening.types';
 import { formatScreeningCollectionTime, localDateTime } from '../laboratory/screening/screening-rules';
 import { showSnackbar } from '@openmrs/esm-framework';
@@ -21,7 +22,7 @@ import { calculateReturnDate, today } from '../applicant-selection/selection-rul
 const sessionPerson = vi.hoisted(() => ({ display: 'Rosa Torres García' }));
 
 vi.mock('@openmrs/esm-framework', () => ({
-  useConfig: () => ({ useMockData: true }),
+  useConfig: () => ({}),
   userHasAccess: () => false,
   PageHeader: ({ children }: { children: ReactNode }) => <header>{children}</header>,
   PageHeaderContent: ({ title }: { title: string }) => <div>{title}</div>,
@@ -35,6 +36,29 @@ vi.mock('@openmrs/esm-framework', () => ({
   BloodBankPictogram: () => null,
   LaboratoryPictogram: () => null,
 }));
+vi.mock(import('../consents/paper-consent.component'), async (load) => {
+  const grant = {
+    uuid: 'test-fr05',
+    decision: 'granted' as const,
+    signer: 'Donante de prueba',
+    signerRole: 'self' as const,
+    decidedAt: '2026-11-01T10:00:00Z',
+    recordedAt: '2026-11-01T10:00:00Z',
+    provider: 'Profesional de prueba',
+  };
+  return {
+    ...(await load()),
+    usePaperConsent: () => ({
+      metadata: undefined,
+      missingContext: false,
+      records: [grant],
+      latest: grant,
+      failed: false,
+      read: async () => [grant],
+      reload: () => {},
+    }),
+  };
+});
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, fallback: string) => fallback }) }));
 const t = (key: string, values?: Record<string, string>) =>
   ((spanish.processing as Record<string, string>)[key] ?? key).replace(
@@ -483,21 +507,22 @@ describe('collection and screening screens', () => {
       t('anticoagulantOrPreservative'),
     );
     fireEvent.change(fields.getByLabelText(t('preservative')), { target: { value: 'Solución DEMO' } });
-    const labelMarkup = (key: 'printUnit' | 'printSample') => {
+    const labelMarkup = async (key: 'printUnit' | 'printSample') => {
       fireEvent.click(fields.getByRole('button', { name: t(key) }));
+      await waitFor(() => expect(document.querySelector('iframe')).toBeInTheDocument());
       const frame = document.querySelector('iframe');
       if (!frame) throw new Error('TEST_PRINT_FRAME_MISSING');
       const parsed = new DOMParser().parseFromString(frame.srcdoc, 'text/html');
       frame.remove();
       expect(parsed.body.textContent).not.toContain(t(key));
-      expect(parsed.body.textContent).not.toContain(t('printPrototype'));
+      expect(parsed.body.textContent).not.toContain('DATOS SINTÉTICOS');
       return parsed;
     };
-    const unitLabel = labelMarkup('printUnit');
+    const unitLabel = await labelMarkup('printUnit');
     expect(unitLabel.querySelector('[data-label="unit"] h2')?.textContent).toMatch(/^BB-/);
     expect(unitLabel.querySelector('[data-manual-volume]')?.textContent).toBe('');
     expect(unitLabel.body.textContent).toContain(t('labelVolume'));
-    const tubeLabel = labelMarkup('printSample');
+    const tubeLabel = await labelMarkup('printSample');
     expect(tubeLabel.querySelector('[data-label="tube"] h2')?.textContent).toMatch(/^M-/);
     expect(tubeLabel.querySelector('style')?.textContent).toContain('width: 65mm');
     expect(tubeLabel.body.textContent).not.toContain(t('sampleType'));
@@ -732,7 +757,7 @@ describe('collection and screening screens', () => {
     expect(label).toContain(record.application.admission.documentNumber);
     const certificate = renderToStaticMarkup(<DonationCertificateDocument record={record} t={t} />);
     expect(certificate).toContain('NO ACREDITA');
-    expect(certificate).not.toContain(t('printPrototype'));
+    expect(certificate).not.toContain('DATOS SINTÉTICOS');
     expect(certificate).toContain('la Sra.');
     expect(certificate).not.toContain('<script>unsafe');
     expect(certificate).toContain('&lt;script&gt;unsafe&lt;/script&gt;');

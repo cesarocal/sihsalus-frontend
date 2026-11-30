@@ -74,7 +74,7 @@ export interface ScreeningRecord {
   revision: number;
   clinicalPersisted?: boolean;
   collectionId: string;
-  /** Missing only in legacy mock records, whose origin is post-extraction. */
+  /** Legacy unit-linked records can omit an explicit post-extraction origin. */
   origin?: ScreeningOrigin;
   // Unit/collection identifiers are empty for pre-extraction and follow-up samples.
   unitCode: string;

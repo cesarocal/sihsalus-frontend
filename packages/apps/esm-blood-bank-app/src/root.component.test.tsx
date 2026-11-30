@@ -59,7 +59,7 @@ describe('Blood Bank root', () => {
     mockBloodBankApp.mockReturnValue(<div>Blood Bank application</div>);
     vi.mocked(useSession).mockReturnValue(sessionAt('bank-a'));
     vi.mocked(userHasAccess).mockReturnValue(true);
-    mockUseConfig.mockReturnValue({ enabled: true, useMockData: true });
+    mockUseConfig.mockReturnValue({ enabled: true });
     mockRequirePrivilege.mockImplementation(({ children }) => <>{children}</>);
   });
 
@@ -85,7 +85,7 @@ describe('Blood Bank root', () => {
   });
 
   it('renders a safe disabled state', () => {
-    mockUseConfig.mockReturnValue({ enabled: false, useMockData: true });
+    mockUseConfig.mockReturnValue({ enabled: false });
 
     render(<Root />);
 
@@ -99,65 +99,25 @@ describe('Blood Bank root', () => {
     expect(userHasAccess).toHaveBeenCalledWith([bloodBankPrivileges.module, bloodBankPrivileges.settings], undefined);
   });
 
-  it('persists settings per location and uses the designated person in the disposal workflow', async () => {
-    const { unmount } = render(<Root />);
-    const before = mockBloodBankApp.mock.lastCall?.[0];
-    const save = before?.saveSettings;
-    if (!save || !before.settings) throw new Error('Missing settings editor');
-    vi.mocked(openmrsFetch).mockResolvedValue({
-      data: { uuid: 'person-epidemiology', preferredName: { display: 'Celia Ríos' } },
-    } as FetchResponse<unknown>);
-    await act(() =>
-      save({
-        ...before.settings,
-        expiryWarningDays: 14,
-        stockMinimums: { wholeBlood: 3 },
-        inventoryCardComponents: ['wholeBlood', 'redCells'],
-        epidemiologyPersonUuid: 'person-epidemiology',
-      }),
-    );
-    expect(mockBloodBankApp.mock.lastCall?.[0].settings?.expiryWarningDays).toBe(14);
-    unmount();
-
-    const bankA = render(<Root />);
-    const restored = mockBloodBankApp.mock.lastCall?.[0];
-    expect(restored?.settings).toMatchObject({
-      expiryWarningDays: 14,
-      stockMinimums: { wholeBlood: 3 },
-      inventoryCardComponents: ['wholeBlood', 'redCells'],
-      epidemiologyPersonUuid: 'person-epidemiology',
-    });
-    await expect(restored?.api.inventory.getDisposalSignatories()).resolves.toMatchObject({
-      epidemiologyResponsible: 'Celia Ríos',
-    });
-    bankA.unmount();
-
-    vi.mocked(useSession).mockReturnValue(sessionAt('bank-b'));
-    render(<Root />);
-    expect(mockBloodBankApp.mock.lastCall?.[0].settings).toMatchObject({
-      expiryWarningDays: 7,
-      stockMinimums: {},
-      inventoryCardComponents: componentTypes,
-      epidemiologyPersonUuid: '',
-    });
-  });
-
-  it('shows all cards when reopening settings that predate card selection', () => {
+  it('ignores settings left in browser storage by older installations', async () => {
     localStorage.setItem(
       'sihsalus.blood-bank.settings.mock.v1:bank-a',
       JSON.stringify({ expiryWarningDays: 9, servicePersonUuid: 'service-person', epidemiologyPersonUuid: '' }),
     );
+    vi.mocked(openmrsFetch).mockRejectedValueOnce(new Error('Endpoint unavailable'));
     render(<Root />);
+    await waitFor(() => expect(openmrsFetch).toHaveBeenCalled());
     expect(mockBloodBankApp.mock.lastCall?.[0].settings).toMatchObject({
-      expiryWarningDays: 9,
+      expiryWarningDays: 7,
       stockMinimums: {},
       inventoryCardComponents: componentTypes,
-      servicePersonUuid: 'service-person',
+      servicePersonUuid: '',
     });
+    expect(mockBloodBankApp.mock.lastCall?.[0].saveSettings).toBeUndefined();
   });
 
-  it('loads and saves settings against the active site revision in real mode', async () => {
-    mockUseConfig.mockReturnValue({ enabled: true, useMockData: false, dashboardExpiryWarningDays: 9 });
+  it('loads and saves settings against the active site revision', async () => {
+    mockUseConfig.mockReturnValue({ enabled: true, dashboardExpiryWarningDays: 9 });
     const originalSettings = {
       revision: 3,
       expiryWarningDays: 14,

@@ -12,18 +12,6 @@ export const hemoPrivileges = {
   bank: 'app:home.bancoSangre.transfusiones.reacciones.investigar',
 };
 
-export const demoMetadata = {
-  encounters: {
-    dispatch: '29ccb51c-d420-46c5-b346-4961970ee4bd',
-    conduction: '3be18166-2d47-4d5e-8e5e-352b052384ca',
-    report: '2afaf770-502f-4994-bdfb-f676891ada35',
-    review: '156c6782-7eaf-4df8-804d-12dabb0ec49f',
-    investigation: 'f653218a-0159-41cb-bf18-13f52fe81053',
-  },
-  text: '60f2f10b-e54a-4b68-8ea6-45a66570f2bb',
-  testPatient: 'a968f17f-9426-4ecb-a107-ab7d91aaa880',
-};
-
 export interface Actor {
   name: string;
   personUuid: string;

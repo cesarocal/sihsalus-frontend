@@ -28,7 +28,6 @@ interface BloodBankRoutesProps {
   saveSettings?: (settings: BloodBankSettings) => Promise<void>;
   settingsLocationUuid?: string;
   transfusionOrders?: BloodBankConfig['transfusionOrders'];
-  useMockData?: boolean;
 }
 
 interface BloodBankAppProps extends BloodBankRoutesProps {
@@ -43,7 +42,6 @@ function BloodBankRoutes({
   saveSettings,
   settingsLocationUuid,
   transfusionOrders,
-  useMockData,
 }: BloodBankRoutesProps) {
   const shortcut = readDashboardShortcut(useLocation().search);
   const protectedPage = (privilege: BloodBankPrivilege, page: React.ReactNode) => (
@@ -126,7 +124,7 @@ function BloodBankRoutes({
           path="transfusions"
           element={protectedPage(
             bloodBankPrivileges.transfusions,
-            <TransfusionsPage api={api.transfusions} orderConfig={transfusionOrders} useMockData={useMockData} />,
+            <TransfusionsPage api={api.transfusions} orderConfig={transfusionOrders} />,
           )}
         />
         <Route

@@ -2,26 +2,25 @@
 
 Microfrontend base para construir los flujos de Banco de Sangre. Incluye Inicio, Donantes, Selección del postulante, Extracción, Laboratorio, Transferencias, Inventario y Transfusiones.
 
-El [contrato de texto y confirmaciones de guardado](TEXT_AND_SAVE_CONTRACT.md) documenta el límite heredado del lote de bolsa, los mensajes por operación, la persistencia mock por pestaña y lo pendiente de verificar en el backend.
+El [contrato de texto y confirmaciones de guardado](TEXT_AND_SAVE_CONTRACT.md) documenta el límite heredado del lote de bolsa, los mensajes por operación, los límites del frontend y los requisitos de persistencia en OpenMRS.
 
 ## Límites actuales
 
-- Inicio compone accesos operativos según cuatro permisos de vista y los permisos de destino. Sus tarjetas consultan los adaptadores de cada sección, y las alertas abren Inventario filtrado por una unidad exacta. Ver [Inicio y permisos de backend](src/sections/dashboard/README.md). Donantes e Inventario usan `BloodBankApi` en ambos modos.
+- Inicio compone accesos operativos según cuatro permisos de vista y los permisos de destino. Sus tarjetas consultan los adaptadores de cada sección, y las alertas abren Inventario filtrado por una unidad exacta. Ver [Inicio y permisos de backend](src/sections/dashboard/README.md).
 - Donantes y Registro de donantes incluyen búsqueda, filtros y paginación. Ver detalle abre una pantalla completa en `/blood-bank/donors/:donorId`, con opción de volver al listado, datos personales de la última donación registrada e Historial de donaciones ordenado por fecha. No permite editar ni muestra respuestas de entrevista/motivos de exclusión.
 - El botón Registrar donación, a la derecha del historial, abre Selección con una nueva postulación y datos personales editables. Requiere permisos de Donantes y Selección. Solo copia identidad/datos personales; modalidad, examen, entrevista y calificación requieren una evaluación nueva. Los viajes previos no se copian.
-- Selección del postulante incluye listado, filtros, formulario por etapas e impresión. En modo mock, su avance se conserva en `sessionStorage`; en modo API, el OMOD guarda cada etapa.
+- Selección del postulante incluye listado, filtros, formulario por etapas e impresión. El OMOD guarda cada etapa.
   Teléfono y celular son opcionales. Si se ingresan, deben tener exactamente 7 y 9 dígitos respectivamente antes de completar Datos personales o Examen físico.
-  Los viajes son opcionales y se registran como una lista de lugar, permanencia y fecha. El mock recupera como un viaje los datos guardados con el formato anterior.
+  Los viajes son opcionales y se registran como una lista de lugar, permanencia y fecha.
   Las observaciones del examen físico y precalificación admiten hasta 500 unidades UTF-16.
 - Extracción incluye cola de seleccionados, etiquetas de unidad/tubo, volumen, registro y constancia imprimible.
 - Laboratorio / Tamizaje incluye recepción, siete pruebas, trazabilidad de reactivos, revisión e impresión.
-- Transferencias separa Recibidas / Pendientes y Solicitadas con pestañas Carbon. Incluye registro manual e historial independiente, generación e impresión FR09 de solicitudes a otras instituciones, selección y reserva de recibidas, constancia FR11, entrega y proyección administrativa del libro FR10. Generar una solicitud no envía correos ni compromete stock local. Las unidades entregadas pasan de Por transferir a Transferido, sin En tránsito. Ver [Transferencias](src/sections/transfers/README.md).
-- Transfusiones y Laboratorio / Compatibilidad incluyen la emisión del FR08 desde Órdenes y su atención con el inventario del modo seleccionado. Programada y Urgente usan el circuito regular. Muy urgente verifica la autorización y pasa por entrega completa antes de las pruebas pendientes, con registro del resultado y de su comunicación. Ver [Atención transfusional](src/sections/transfusions/README.md).
-- Seguimientos al donante y al receptor incluyen casos abiertos, historial con filtros, detalle por etapas, trazabilidad, notificación documentada, muestras vinculadas a Tamizaje y cierre con impresión FR13/FR14. Ver [Seguimientos](src/sections/follow-up/README.md). Ningún flujo mock guarda información clínica en OpenMRS.
-- `useMockData` está habilitado por defecto. Al desactivarlo, el módulo usa los endpoints del OMOD y la sesión de OpenMRS. Extracción, Tamizaje, Fraccionamiento y Hemovigilancia requieren además `bloodbank.experimentalPersistenceEnabled=true` en el entorno de prueba.
-- La repetición de Tamizaje guarda una ronda vinculada al informe original. Transferencias y Seguimientos están disponibles en modo mock.
-- Con `useMockData=false`, el circuito transfusional usa el OMOD para preparación, muestra del receptor, asignación, compatibilidad, despacho, consulta de devoluciones, Hoja de conducción y FR02. Cada pantalla requiere los privilegios de su sección y la configuración del módulo.
-- Las pantallas se prueban dentro de la SPA de OpenMRS, con su sesión, navegación compartida y controles de privilegios. Los datos mock siguen disponibles mediante `useMockData`.
+- Transferencias y Seguimientos conservan sus rutas y permisos. La gestión de casos y solicitudes requiere que el OMOD implemente sus endpoints.
+- Transfusiones y Laboratorio / Compatibilidad incluyen la emisión del FR08 desde Órdenes y su atención con el inventario de OpenMRS. Programada y Urgente usan el circuito regular. Muy urgente verifica la autorización y pasa por entrega completa antes de las pruebas pendientes, con registro del resultado y de su comunicación. Ver [Atención transfusional](src/sections/transfusions/README.md).
+- El módulo utiliza la sesión de OpenMRS y persiste sus operaciones mediante el OMOD. Los flujos experimentales siguen sujetos a la habilitación y los permisos del servidor.
+- La repetición de Tamizaje guarda una ronda vinculada al informe original.
+- El circuito transfusional usa el OMOD para preparación, muestra del receptor, asignación, compatibilidad, despacho, consulta de devoluciones, Hoja de conducción y FR02. Cada pantalla requiere los privilegios de su sección y la configuración del módulo.
+- Las pantallas se prueban dentro de la SPA de OpenMRS, con su sesión, navegación compartida y controles de privilegios. Los datos y adaptadores sintéticos de Vitest están en `test/doubles/`.
 
 El máximo de 500 unidades UTF-16 también se aplica a las observaciones de detección de seguimientos al guardar un borrador o completar el flujo.
 
@@ -60,25 +59,18 @@ El máximo de 500 unidades UTF-16 también se aplica a las observaciones de dete
   registros anteriores. El FR05 requiere la referencia del original en papel.
   El hospital debe aprobar los formularios y su circuito antes de utilizarlos
   para atención clínica.
-- En modo mock, la prueba local del FR05 se habilita enlazando una postulación
-  de prueba por ID, paciente y
-  visita con `paperConsent.demoDonorApplicationId`,
-  `demoDonorPatientUuid` y `demoDonorVisitUuid`. El paciente debe tener el
-  marcador de prueba de Hemovigilancia y la visita debe pertenecerle. La
-  configuración de prueba solo se aplica en localhost con `useMockData`.
-  La integración real requiere que la API de postulaciones provea
-  `patientUuid` y `visitUuid`.
+- El FR05 necesita el `patientUuid` y el `visitUuid` devueltos por la API de postulaciones.
 
 - Ruta OpenMRS: `/blood-bank`.
 - Tras el login estándar, `/home` selecciona el dashboard de Banco de Sangre si es el único autorizado para el usuario. La extensión `homepage-dashboard-slot` redirige `/home/blood-bank` a `/blood-bank` sin requerir `app:home` ni cambiar el ESM de login. El módulo debe estar incluido en el SPA y el rol necesita `app:home.bancoSangre`.
 - Privilegio de entrada: `app:home.bancoSangre`, declarado en `src/routes.json` y centralizado para TypeScript en `src/access/blood-bank-privileges.ts`.
 - Las secciones tienen privilegios propios en `src/access/blood-bank-privileges.ts`. `src/navigation/blood-bank-navigation.ts` los asocia a los enlaces y `src/blood-bank-app.component.tsx` protege el acceso por URL directa. Seguimiento de donante y de receptor tienen privilegios independientes; la antigua ruta `/laboratory/follow-up` redirige al seguimiento del donante.
 - El rol y sus privilegios se crean y asignan en OpenMRS; las constantes TypeScript no los crean en el backend. Se requieren el privilegio de entrada y el de la sección. La API real también debe verificar autorización.
-- Las pantallas están bajo `src/sections/`; `src/shared/` contiene componentes reutilizables y `src/api/` separa mocks y acceso futuro a datos reales.
+- Las pantallas están bajo `src/sections/`; `src/shared/` contiene componentes reutilizables y `src/api/` contiene los adaptadores de OpenMRS.
 - En OpenMRS, `src/root.component.tsx` registra `blood-bank-nav-slot` mediante `useLeftNav`. `src/navigation/blood-bank-nav.extension.tsx` aporta al slot los enlaces visibles según privilegios. La barra lateral compartida la dibuja `esm-primary-navigation-app`; el ESM no la duplica. El enlace global a Inicio sigue siendo responsabilidad de `esm-home-app`.
 - Donantes permanece activo en `/blood-bank/donors` y sus rutas de detalle. Se reconoce el límite de segmento `/donors/`, no prefijos similares como `/donors-other`. Inicio y Selección no quedan activos en el detalle; la visibilidad y los permisos no cambian. La base de la SPA se obtiene de OpenMRS.
 - Dependencia declarada: `webservices.rest >= 2.24.0`.
-- Endpoints del OMOD cuando `useMockData=false`:
+- Endpoints del OMOD:
   - `GET /ws/rest/v1/bloodbank/dashboard`
   - `GET /ws/rest/v1/bloodbank/donors`
   - `GET /ws/rest/v1/bloodbank/inventory`
@@ -94,26 +86,14 @@ El máximo de 500 unidades UTF-16 también se aplica a las observaciones de dete
   - `PUT /ws/rest/v1/bloodbank/screenings/:uuid/repeats`
   - `GET /ws/rest/v1/bloodbank/fractionation`, `POST /start`, `PUT /:uuid` y `POST /:uuid/finalize`
 
-Para probar el modo API, instala en OpenMRS una compilación compatible de
-`openmrs-module-bloodbank` (`0.1.0-SNAPSHOT`, rama
-`feat/bloodbank-clinical-integration`) y configura los conceptos, tipos de
-encuentro y privilegios del entorno. Agrega este ajuste a la configuración del
-SPA de prueba, conservando los demás campos del módulo:
-
-```json
-{
-  "@sihsalus/esm-blood-bank-app": {
-    "useMockData": false
-  }
-}
-```
+Para probar localmente instala una compilación compatible de `openmrs-module-bloodbank` y configura los conceptos, tipos de encuentro y privilegios del entorno.
 
 Usa la [guía de desarrollo del frontend](../../../README.md#quick-start) para
 conectar el servidor de desarrollo al OpenMRS de prueba y abre
 `/openmrs/spa/blood-bank` en el origen del SPA. La API usa la sesión y los
 privilegios de OpenMRS.
 
-El backend continúa siendo la autoridad para autorización y persistencia. No se deben usar datos reales ni información identificable en mocks o pruebas.
+El backend continúa siendo la autoridad para autorización y persistencia. Usa datos sintéticos en el entorno de pruebas.
 
 ### Presentación de las pantallas de Banco de Sangre
 
@@ -165,14 +145,7 @@ interrupción sin unidad conserva el intento y su reporte, sin generar stock
 ni emitir constancia. La aptitud del donante y la disposición de la unidad
 siguen sus flujos propios.
 
-El flujo actual guarda datos sintéticos en el mismo almacenamiento por
-pestaña que usa Extracción. El contrato real pendiente
-`/ws/rest/v1/bloodbank/collections/{id}/donor-reactions` debe vincular el
-reporte a una extracción real y generar el encuentro clínico del donante. El
-backend debe verificar la identidad, la revisión y los permisos de la
-operación y guardar el vínculo con `banco_reaccion_adversa_donacion` y las
-observaciones del encuentro. El imprimible sigue el formato institucional de
-Santa Clotilde y conserva la evaluación médica como sección adicional.
+El reporte se guarda vinculado a la extracción mediante `/ws/rest/v1/bloodbank/collections/{id}/donor-reactions`. El imprimible sigue el formato institucional de Santa Clotilde y conserva la evaluación médica como sección adicional.
 La identificación, las mediciones del examen físico y los datos confirmados
 de Extracción se muestran en solo lectura. La presión al inicio de la donación
 y a los veinte minutos se registra por separado de los signos vitales de la
@@ -184,13 +157,11 @@ Todas las cabeceras del ESM muestran a la derecha la ubicación activa de `useSe
 
 Los guardados correctos de Selección, Extracción y Tamizaje llaman a `showSnackbar` a través de `src/shared/notify-success.ts`: notificaciones cerrables, con autocierre a los cinco segundos, en el host global existente (abajo a la izquierda). No se crea un host ni un componente de notificaciones propio, ni se modifica su posición global. Los errores de guardado y las advertencias clínicas permanecen dentro del formulario. Los mensajes no incluyen datos personales ni detalles técnicos del backend.
 
-No se muestran avisos de prototipo en la interfaz; esto **no cambia** el uso exclusivo de mocks ni convierte las pantallas en un sistema clínico listo para producción. Las impresiones conservan su marca visible de datos sintéticos/no válidos para uso clínico y se mantienen las advertencias de seguridad clínica.
+`BloodBankApi.getDonorDetail` y `getDonorRegistry` son contratos de lectura separados del flujo de extracción. `src/api/donors.api.ts` mapea los endpoints `GET /ws/rest/v1/bloodbank/donors/:id` y `GET /ws/rest/v1/bloodbank/donations`; Deben autorizarse en el servidor con el acceso correspondiente a Donantes. No exigen ni conceden permisos adicionales de Extracción desde el frontend.
 
-`BloodBankApi.getDonorDetail` y `getDonorRegistry` son contratos de lectura separados del flujo de extracción. `src/api/donors.api.ts` mapea los endpoints propuestos `GET /ws/rest/v1/bloodbank/donors/:id` y `GET /ws/rest/v1/bloodbank/donations`; los adaptadores reales fallan de forma segura hasta validar el OMOD. Deben autorizarse en el servidor con el acceso correspondiente a Donantes. No exigen ni conceden permisos adicionales de Extracción desde el frontend.
+El contrato `DonorDetail` incluye el tipo de documento y una referencia opcional `patientUuid`; no se inventan UUIDs de OpenMRS. La navegación a Selección transporta solo el ID del donante en el estado del router y vuelve a consultar el detalle bajo autorización. La referencia se consume una vez para no reabrir el formulario. Si falla la lectura, se permite reintentar o cancelar sin crear una postulación vacía.
 
-El contrato `DonorDetail` incluye el tipo de documento y una referencia opcional `patientUuid`; no se inventan UUIDs de OpenMRS. La navegación a Selección transporta solo el ID del donante en el estado del router y vuelve a consultar el detalle bajo autorización. La referencia se consume una vez para no reabrir el formulario. Si falla la lectura, se permite reintentar o cancelar sin crear una postulación vacía. La consulta mock de antecedentes comparte las identidades del listado y mantiene las comprobaciones de identidad y exclusión.
-
-## Selección del postulante (prototipo navegable)
+## Selección del postulante
 
 Ruta integrada: `/openmrs/spa/blood-bank/applicant-selection`.
 El usuario necesita `app:home.bancoSangre` y `app:home.bancoSangre.seleccionPostulante`.
@@ -202,19 +173,8 @@ Al finalizar el examen físico regresa al listado: **Entrevistar** permite revis
 La X abre una confirmación con dos acciones: **Seguir editando** y **Salir**. La casilla **Guardar el avance antes de salir** está marcada por defecto en Selección, Extracción y Tamizaje. Desmarcarla descarta solo los cambios no guardados, sin eliminar el registro previo. Durante el guardado no se permite otra salida ni un segundo envío; un fallo mantiene el formulario y su edición. Los documentos finalizados conservan su cierre de consulta sin guardar. La advertencia del examen físico mantiene sus tres decisiones clínicas independientes.
 La revisión incluye el formulario imprimible para firmas físicas.
 
-En modo mock, los borradores sobreviven a recargas en la misma pestaña, no al cierre de la pestaña. En modo API, el OMOD conserva el formulario y su revisión en la base local.
-El navegador no es una base de datos clínica: no use personas reales y no interprete estos controles como autorización del servidor.
-Con `useMockData=false`, completar Datos personales crea la visita de la postulación y Examen físico guarda observaciones tipadas. Cerrar Revisión confirma la entrevista y precalificación, registra sus observaciones y actualiza `banco_postulante`. El borrador conserva el progreso intermedio. Para las pruebas locales usa historias sintéticas.
+El OMOD conserva el formulario y su revisión. Completar Datos personales crea la visita de la postulación y Examen físico guarda observaciones tipadas. Cerrar Revisión confirma la entrevista y precalificación, registra sus observaciones y actualiza `banco_postulante`. El borrador conserva el progreso intermedio.
 
-Casos de prueba:
-
-| Código de donante | DNI ficticio | Caso                                          |
-| ----------------- | ------------ | --------------------------------------------- |
-| DEMO-001          | 90000001     | Autocompletado editable, sin exclusión previa |
-| DEMO-002          | 90000002     | Mujer, exclusión temporal hasta 2099-12-31    |
-| DEMO-003          | 90000003     | Exclusión permanente                          |
-
-Deje el documento vacío al introducir el código para cargar su identificación, o introduzca el DNI correspondiente.
 Un código y documento que no corresponden bloquean la admisión. El aviso de antecedentes no revela el motivo.
 Al guardar la revisión, solo **Apto** pasa a **Seleccionado**; los otros resultados quedan como **No apto temporal/permanente**.
 Selección por sí sola no crea un donante ni una unidad, ni habilita transfusiones.
@@ -223,27 +183,22 @@ Guardar Registro actualiza Donantes; guardar Constancia retira la postulación d
 
 El detalle de archivos, mapeo del modelo y límites clínicos está en [Selección del postulante](src/sections/applicant-selection/README.md).
 
-## Extracción y Tamizaje (prototipo navegable)
+## Extracción y Tamizaje
 
 - Extracción (`/openmrs/spa/blood-bank/collection`): requiere `app:home.bancoSangre.extraccionAferesis`.
 - Laboratorio / Tamizaje (`/openmrs/spa/blood-bank/laboratory/screening`): requiere `app:home.bancoSangre.laboratorio.tamizaje`.
 
 También requieren el privilegio de entrada del módulo; mantienen los enlaces y guards existentes, sin cambiar navbar ni login.
-Hay un seleccionado inicial (DNI ficticio `90000012`) y una muestra inicial `M-DEMO-001` para probar ambas pantallas.
-Tamizaje separa **Donantes** y **Seguimientos**, con colas e historiales validados
-independientes. Solo Donantes registra muestras de aféresis: buscar postulación,
-revisar su identificación y confirmar/imprimir la etiqueta. En una sesión mock
-nueva también hay `M-SEG-DEMO-001` y la postulación de aféresis `000001`
-(DNI ficticio `90000010`); los datos guardados anteriormente no se resetean.
+Tamizaje separa Donantes y Seguimientos, con colas e historiales independientes. En Donantes se busca y confirma una postulación para registrar una muestra de aféresis.
 La muestra de aféresis no crea una unidad ni cambia la decisión de selección.
 Ver [Tamizaje por origen](src/sections/laboratory/screening/README.md) para contratos,
 compatibilidad, permisos, escenarios de prueba y requisitos del OMOD.
-Los contratos de API están en `src/api/blood-bank-processing.api.ts`; los adaptadores reales fallan de forma segura hasta implementar el OMOD.
-En modo API, los desplegables de Etiqueta consultan los conceptos de OpenMRS. Configurar los UUID en `collectionLabelConcepts` según el [contrato de Extracción](src/sections/collection/README.md). El modo mock usa el catálogo de demostración.
+Los contratos de API están en `src/api/blood-bank-processing.api.ts`.
+Los desplegables de Etiqueta consultan los conceptos de OpenMRS. Configurar los UUID en `collectionLabelConcepts` según el [contrato de Extracción](src/sections/collection/README.md).
 No se liberan unidades, diagnostican infecciones, envían correos ni archivan PDF en OpenMRS.
 Ver [Extracción y Tamizaje](src/sections/collection/README.md) para organización, mapeo y evidencia.
 
-## Fraccionamiento (prototipo navegable)
+## Fraccionamiento
 
 Ruta: `/blood-bank/laboratory/fractionation`, con el privilegio
 `app:home.bancoSangre.laboratorio.fraccionamiento` y el acceso al módulo existente.
@@ -259,10 +214,9 @@ los resultados dejan una línea para anotar el volumen a mano. El responsable se
 obtiene de la sesión y la caducidad sugerida se puede editar.
 Para sangre total de 300 a 400 mL, se verifica el anticoagulante de la bolsa
 antes de preparar exclusivamente glóbulos rojos de bajo volumen.
-Los catálogos de laboratorio se consultan en OpenMRS aun con persistencia mock.
+Los catálogos de laboratorio se consultan en OpenMRS.
 La configuración y el tratamiento de registros anteriores se documentan en
 [Fraccionamiento](src/sections/laboratory/fractionation/README.md).
-Usa los mocks de procesamiento existentes de forma aditiva y mantiene sus datos.
 Ver [Fraccionamiento](src/sections/laboratory/fractionation/README.md) para los
 contratos propuestos de API/OMOD, referencias aportadas, límites y validación.
 
@@ -304,7 +258,7 @@ que cada bolsa esté aceptada o rechazada. La aceptación valida la vigencia y l
 datos de almacenamiento. El OMOD incorpora las bolsas aceptadas en el
 inventario de Banco de Sangre.
 
-Con `useMockData=false` se requiere el OMOD con los cambios de esquema
+El ingreso requiere el OMOD con los cambios de esquema
 `20261129-001-manual-unit-intake` a `20261129-004-manual-unit-intake-screening-doc`.
 Las rutas del ingreso se encuentran bajo `/ws/rest/v1/bloodbank/inventory`.
 
@@ -314,9 +268,6 @@ Las rutas del ingreso se encuentran bajo `/ws/rest/v1/bloodbank/inventory`.
 - `GET /intakes/{id}/review` y `POST /intakes/{id}/close` permiten revisar y
   terminar una recepción con bolsas registradas.
 
-En modo mock, el formulario guarda el historial y los borradores en la pestaña.
-Los permisos de las acciones se aplican en ambos modos.
-
 La sección ofrece búsqueda, filtros
 de componente/grupo/estado, selección múltiple y flujos de Sello de calidad y
 Eliminar unidades. Cada popup admite selección previa o búsqueda interna.
@@ -325,12 +276,7 @@ Su popup muestra exclusivamente unidades con estado **Sello pendiente**,
 con o sin selección previa. Un resultado reactivo confirmado en repetición
 cambia la unidad a **No apta**. La tabla resume el tamizaje sin columna Verificación para sello;
 Seleccionar resultados filtrados se conserva únicamente en los popups.
-Se conservan tres unidades mock no reactivas y dos reactivas y se añaden veinte
-unidades no reactivas de cinco tipos para probar Transfusiones. Estas veinte
-unidades `BB-TX-DEMO-001..020` se precargan aptas con sellos sintéticos distintos;
-no se reemplazan datos ni movimientos existentes. Son aprobaciones iniciales de
-la fixture, no impresiones realizadas por el operador. Para el flujo normal,
-la primera solicitud de impresión exige confirmación. La reimpresión conserva
+Para el sello de calidad, la primera solicitud de impresión exige confirmación. La reimpresión conserva
 el código por unidad y registra selección, justificación, responsable y fecha.
 Solo la confirmación de impresión pasa la unidad a `APTO`. Estado operativo y resultado de tamizaje permanecen separados, conforme
 al SQL aportado. Eliminar unidades tiene tres pasos: selección, causas (ocho
@@ -344,7 +290,7 @@ acta EG010-FR02 retira las unidades del stock activo y conserva su historial.
 El historial presenta los estados En proceso y Completado, y permite retomar
 procesos y consultar o imprimir actas. Las unidades en eliminación quedan
 bloqueadas para otras salidas mientras continúe el proceso.
-El modo mock conserva el avance en la pestaña. En modo API, el OMOD guarda el
+El OMOD guarda el
 sello y el proceso de eliminación por unidad. Ver
 [Inventario](src/sections/inventory/README.md) para los contratos y límites de
 impresión.
@@ -387,11 +333,9 @@ muestra un aviso si falla la impresión.
   usa REST `GET /ws/rest/v1/person?q=...` y requiere `Get People` en el backend.
   La pantalla guarda el UUID de la persona elegida y verifica su nombre en
   `GET /ws/rest/v1/person/{uuid}`. Si falla la búsqueda, muestra un aviso y
-  conserva la designación. `inventoryDisposalSignatories` suministra los
-  valores iniciales. Cada acta conserva los nombres registrados durante el
+  conserva la designación. Cada acta conserva los nombres registrados durante el
   procedimiento.
-- El modo mock guarda los valores en el navegador por UUID de ubicación.
-  El modo API usa `/ws/rest/v1/bloodbank/settings` para cargar y guardar la
+- Parametrización usa `/ws/rest/v1/bloodbank/settings` para cargar y guardar la
   configuración de la sede activa con control de revisión.
 
 Otros parámetros a evaluar son mínimos de stock desglosados por ABO/Rh,
@@ -420,8 +364,7 @@ elimina los chunks que necesita el servidor. En desarrollo se envía
 `Cache-Control: no-store`; se mantienen CORS y la recarga manual. Al aplicar un
 cambio de configuración hay que reiniciar el servidor de desarrollo. Un servidor
 iniciado antes de esta separación puede seguir solicitando archivos eliminados;
-reiniciarlo y recargar la página recupera el módulo sin borrar datos mock de la
-pestaña ni modificar roles.
+reiniciarlo y recargar la página recupera el módulo.
 
 ## Verificación
 

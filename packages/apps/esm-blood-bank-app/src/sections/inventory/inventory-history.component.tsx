@@ -58,7 +58,7 @@ export function InventoryHistory({
   const [kind, setKind] = useState('');
   const [selectedDetail, setDetail] = useState<HistoryDetail | null>(null);
   const [printFailed, setPrintFailed] = useState(false);
-  const { api, availableSession } = useUnitIntakeApi(t);
+  const { api, availableSession } = useUnitIntakeApi();
   const intake = useProcessingData(api.list, canIntake && availableSession);
   const showType = canIntake || canManageQualitySeal;
   const detail =

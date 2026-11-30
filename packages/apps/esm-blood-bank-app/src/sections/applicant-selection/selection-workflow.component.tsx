@@ -17,7 +17,8 @@ import type { ApplicantSelectionApi } from '../../api/applicant-selection.api';
 import { printDocument } from '../../shared/print-document';
 import { useProcessingTranslation } from '../../shared/processing-page.component';
 import { DonorReactionDialog } from '../collection/donor-reaction-dialog.component';
-import { PaperConsentEditor, useDonorConsentSubject } from '../consents/paper-consent.component';
+import { PaperConsentEditor } from '../consents/paper-consent.component';
+import { donorConsentSubject } from '../consents/paper-consent.resource';
 import {
   hasActiveExclusion,
   invalidObservationSteps,
@@ -77,7 +78,7 @@ export function SelectionWorkflow({ application, api, onClose, onSaved, t }: Wor
   const finalized = isFinal(data);
   const locked = finalized || (step < 3 && data.completedSteps.includes('physical'));
   const stage = selectionSteps[step];
-  const consentSubject = useDonorConsentSubject(data);
+  const consentSubject = donorConsentSubject(data);
   const stoppedAtQualification = stage === 'qualification' && data.stoppedAfterPhysical;
 
   const change = (next: SelectionApplication) => {

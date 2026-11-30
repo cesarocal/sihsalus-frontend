@@ -3,11 +3,11 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import english from '../../../translations/en.json';
 import spanish from '../../../translations/es.json';
-import { createMockInventoryApi } from '../../api/mock-inventory.api';
-import { createMockTransfersApi } from '../../api/mock-transfers.api';
+import { createMockInventoryApi } from '../../../test/doubles/api/mock-inventory.api';
+import { createMockTransfersApi } from '../../../test/doubles/api/mock-transfers.api';
 import { openmrsTransfersApi } from '../../api/transfers.api';
 import { printDocument } from '../../shared/print-document';
-import { sealOperation } from '../inventory/inventory-test-fixtures';
+import { sealOperation } from '../../../test/doubles/sections/inventory/inventory-test-fixtures';
 import { TransferRequestDocument } from './transfers-documents.component';
 import { TransfersHistory } from './transfers-history.component';
 import { TransfersPage } from './transfers-page.component';
@@ -76,10 +76,10 @@ describe('transfer workflow UI and documents', () => {
     expect(screen.queryByText('OFICIO-DEMO-1')).not.toBeInTheDocument();
     expect((await createMockTransfersApi().list()).requests).toHaveLength(3);
   });
-  it('renders a safe loading failure with retry when the live adapter is unavailable', async () => {
+  it('explains that transfers are unavailable and hides registration until the service is connected', async () => {
     render(<TransfersPage api={openmrsTransfersApi} />);
-    expect(await screen.findByText(t('loadFailed'))).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: t('retry') })).toBeEnabled();
+    expect(await screen.findByText(t('transferBackendUnavailable'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t('transferRegisterReceived') })).not.toBeInTheDocument();
     expect(screen.queryByText('TRANSFER_BACKEND_NOT_IMPLEMENTED')).not.toBeInTheDocument();
   });
   it('separates received and requested queues, retaining independent filters and shorter toolbar labels', async () => {
@@ -313,7 +313,7 @@ describe('transfer workflow UI and documents', () => {
     const view = render(<TransferRequestDocument request={request} t={t} print />);
     expect(view.container.querySelector('script')).toBeNull();
     expect(view.container.textContent).toContain(request.data.patientName);
-    expect(view.container.querySelector('[data-demo]')).toBeTruthy();
+    expect(view.container.querySelector('[data-demo]')).toBeNull();
     expect(Object.keys(spanish.transfer).sort()).toEqual(Object.keys(english.transfer).sort());
   });
 });

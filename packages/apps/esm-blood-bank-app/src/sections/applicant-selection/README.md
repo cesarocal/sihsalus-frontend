@@ -1,10 +1,12 @@
 # Selección del postulante
 
+> Esta sección usa el OMOD de OpenMRS. Los escenarios de demostración documentados corresponden a pruebas históricas y los datos automatizados están en `test/doubles/`.
+
 ## Alcance
 
 Primera etapa navegable del Banco de Sangre, con modo mock por defecto y modo OMOD experimental. Selección termina al guardar la revisión; el flujo posterior vive en [Extracción](../collection/README.md) y Laboratorio / Tamizaje. No modifica roles, login ni componentes globales.
 
-Los mensajes distinguen creación/actualización del borrador y guardado de cada etapa; solo la revisión final anuncia selección o exclusión. No afirman un medio de persistencia específico, porque depende de `useMockData`. Al salir de una postulación guardada sin nuevas ediciones, no se escribe ni se anuncia un guardado. Un error conserva los cambios en el formulario. Consulte el [contrato de texto y guardado](../../../TEXT_AND_SAVE_CONTRACT.md) para los límites aún pendientes y la evidencia del ajuste.
+Los mensajes distinguen creación/actualización del borrador y guardado de cada etapa; solo la revisión final anuncia selección o exclusión. Al salir de una postulación guardada sin nuevas ediciones, no se escribe ni se anuncia un guardado. Un error conserva los cambios en el formulario. Consulte el [contrato de texto y guardado](../../../TEXT_AND_SAVE_CONTRACT.md) para los límites aún pendientes y la evidencia del ajuste.
 
 ## Organización
 

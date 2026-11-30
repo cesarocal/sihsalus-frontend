@@ -66,7 +66,7 @@ function submissionFeedback(cause: unknown, fallback: string) {
 
 export function UnitIntakeModal(props: ModalProps) {
   const t = useProcessingTranslation();
-  const { api, site, owner, availableSession } = useUnitIntakeApi(t);
+  const { api, site, owner, availableSession } = useUnitIntakeApi();
   return (
     <IntakeDialog
       key={`${site ?? ''}:${owner ?? ''}:${props.intakeId ?? ''}`}

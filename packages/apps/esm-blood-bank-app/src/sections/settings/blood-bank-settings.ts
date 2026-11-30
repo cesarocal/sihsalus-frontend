@@ -28,46 +28,7 @@ export function defaultBloodBankSettings(config?: BloodBankConfig): BloodBankSet
     expiryWarningDays: isExpiryWarningDays(days) ? days : defaultExpiryWarningDays,
     stockMinimums: {},
     inventoryCardComponents: componentTypes,
-    servicePersonUuid: config?.inventoryDisposalSignatories?.servicePersonUuid ?? '',
-    epidemiologyPersonUuid: config?.inventoryDisposalSignatories?.epidemiologyPersonUuid ?? '',
+    servicePersonUuid: '',
+    epidemiologyPersonUuid: '',
   };
-}
-
-const locationKey = (locationUuid: string) => `sihsalus.blood-bank.settings.mock.v1:${locationUuid}`;
-
-/** Location-specific mock settings kept in the browser. Used only while mock mode is enabled. */
-export function readMockBloodBankSettings(locationUuid: string): BloodBankSettings | undefined {
-  try {
-    const data: Partial<BloodBankSettings> | null = JSON.parse(
-      localStorage.getItem(locationKey(locationUuid)) ?? 'null',
-    );
-    if (
-      data &&
-      isExpiryWarningDays(data.expiryWarningDays) &&
-      typeof data.servicePersonUuid === 'string' &&
-      typeof data.epidemiologyPersonUuid === 'string'
-    ) {
-      const stockMinimums: StockMinimums = {};
-      for (const component of componentTypes) {
-        const minimum = data.stockMinimums?.[component];
-        if (isStockMinimum(minimum)) stockMinimums[component] = minimum;
-      }
-      const savedComponents = data.inventoryCardComponents;
-      return {
-        expiryWarningDays: data.expiryWarningDays,
-        stockMinimums,
-        inventoryCardComponents: Array.isArray(savedComponents)
-          ? componentTypes.filter((component) => savedComponents.includes(component))
-          : componentTypes,
-        servicePersonUuid: data.servicePersonUuid,
-        epidemiologyPersonUuid: data.epidemiologyPersonUuid,
-      };
-    }
-  } catch {
-    return undefined;
-  }
-}
-
-export function saveMockBloodBankSettings(locationUuid: string, settings: BloodBankSettings) {
-  localStorage.setItem(locationKey(locationUuid), JSON.stringify(settings));
 }

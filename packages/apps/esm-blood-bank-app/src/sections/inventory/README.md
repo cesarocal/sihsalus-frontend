@@ -1,5 +1,7 @@
 # Inventario de Banco de Sangre
 
+> Esta sección usa el OMOD de OpenMRS. Los escenarios de demostración documentados corresponden a pruebas históricas y los datos automatizados están en `test/doubles/`.
+
 Base navegable con datos sintéticos. Ruta `/blood-bank/inventory`, protegida
 por el privilegio existente de Inventario y por la entrada al ESM. No modifica
 login, barra lateral global, privilegios del backend ni tablas de OpenMRS.
@@ -162,38 +164,9 @@ pestaña. Si falla o se cancela, se puede reimprimir con justificación y confir
 después de inspeccionar la etiqueta. `sessionStorage` se pierde al cerrar la
 pestaña; la persistencia clínica y la auditoría entre sesiones dependen del OMOD.
 
-## Backend y validación pendientes
+## Persistencia en OpenMRS
 
-Para el mock integrado, `inventoryDisposalSignatories.servicePersonUuid` y
-`inventoryDisposalSignatories.epidemiologyPersonUuid` identifican a las personas
-designadas en el establecimiento. El frontend consulta el nombre preferido
-en REST `/person/{uuid}` con la sesión de OpenMRS. Ambos nombres y el nombre
-del operador son obligatorios para guardar las causas. En la integración
-clínica el backend debe resolver las designaciones vigentes por establecimiento
-y conservar sus nombres e identidades en el acta. Los códigos de concepto de
-los estados quedan pendientes del catálogo. También queda pendiente definir
-la reposición de una unidad eliminada que ya estuviera comprometida en otro flujo.
-
-`useMockData=false`: el nuevo adaptador falla de forma segura, sin escrituras.
-El GET legado conserva su contrato pero no habilita estos flujos. Los endpoints
-son propuestas, no capacidades desplegadas. El OMOD deberá aplicar autorización
-específica, validar calidad/identidad/caducidad/revisión/idempotencia, registrar
-estados y movimientos de todo el lote en una transacción y archivar actas/sellos.
-React no puede certificar comprobaciones físicas ni sustituir la revisión clínica.
-No hay migraciones, datos OpenMRS ni cambios de repositorios backend.
-
-Validación mínima: `lint`, `typescript`, `test` y build del workspace. Si hay
-servidor de desarrollo abierto, construir con `--output-path` a un directorio
-temporal nuevo para no limpiar su `dist`. Regresiones: filtros/selección,
-permisos denegados sin lecturas, guardado parcial, sello único y confirmación,
-cancelación/fallo de impresión, acta obligatoria, atomicidad, historial,
-laboratorio, concurrencia, errores e idiomas. Smoke local con Carbon/ESM reales,
-sesión/RBAC sintéticos y sin PHI ni llamadas OpenMRS.
-
-El gate E2E clínico integrado sigue `BLOCKED` hasta contar con OMOD/content,
-DEV/QLTY coordinado y cuentas autorizadas. Rollback: revertir los cambios del
-ESM; no borrar historiales ni almacenamiento de otros flujos. No hay datos
-OpenMRS que restaurar.
+El OMOD guarda el ingreso de bolsas, los sellos y las eliminaciones. Parametrización guarda los firmantes por sede. El registro del acta conserva la identidad de los firmantes designados y del operador.
 
 ### Evidencia local inicial — 2026-10-06 (anterior al filtro de tamizaje)
 

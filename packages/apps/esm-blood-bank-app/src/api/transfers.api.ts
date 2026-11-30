@@ -20,6 +20,7 @@ export interface OutgoingTransferPayload {
 }
 
 export interface TransfersApi {
+  available?: boolean;
   list(): Promise<TransferWorkspace>;
   saveRequest(request: TransferRequest, submit: boolean): Promise<TransferRequest>;
   savePreparation(id: string, revision: number, preparation: TransferPreparation): Promise<TransferRequest>;
@@ -42,6 +43,7 @@ const unavailable = async (): Promise<never> => {
   throw new Error('TRANSFER_BACKEND_NOT_IMPLEMENTED');
 };
 export const openmrsTransfersApi: TransfersApi = {
+  available: false,
   list: unavailable,
   saveRequest: unavailable,
   savePreparation: unavailable,

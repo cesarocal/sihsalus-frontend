@@ -2,7 +2,7 @@ import { showSnackbar } from '@openmrs/esm-framework';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { transfusionRequestsMock } from '../../mocks/transfusions.mock';
+import { transfusionRequestsMock } from '../../../test/doubles/mocks/transfusions.mock';
 import { printDocument } from '../../shared/print-document';
 import { PaperConsentEditor } from './paper-consent.component';
 import {

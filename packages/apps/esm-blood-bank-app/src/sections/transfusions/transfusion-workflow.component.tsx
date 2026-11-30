@@ -43,8 +43,6 @@ export function TransfusionWorkflow({
   units,
   api,
   onSaved,
-  onDelivered,
-  beforeDelivery,
   onClose,
   t,
 }: {
@@ -54,8 +52,6 @@ export function TransfusionWorkflow({
   units: TransferUnit[];
   api: TransfusionsApi;
   onSaved: () => void;
-  onDelivered?: (request: TransfusionRequest) => Promise<void>;
-  beforeDelivery?: (order: TransfusionRequest['order']) => Promise<void>;
   onClose: () => void;
   t: ProcessingTranslate;
 }) {
@@ -571,16 +567,10 @@ export function TransfusionWorkflow({
             void (async () => {
               const result = await execute(
                 async () => {
-                  if (confirm === 'deliver' && request.issuedOrder) await beforeDelivery?.(request.order);
                   await verifyCurrentConsent();
                   if (confirm === 'assign')
                     return api.assign(request.id, request.revision, draft.selectedUnitIds, draft.selectionVerified);
-                  const delivered = await api.deliver(request.id, request.revision, {
-                    ...draft,
-                    deliveredBy: operator,
-                  });
-                  await onDelivered?.(delivered);
-                  return delivered;
+                  return api.deliver(request.id, request.revision, { ...draft, deliveredBy: operator });
                 },
                 confirm === 'assign' ? 'txAssignmentSaved' : 'txDeliverySaved',
               );

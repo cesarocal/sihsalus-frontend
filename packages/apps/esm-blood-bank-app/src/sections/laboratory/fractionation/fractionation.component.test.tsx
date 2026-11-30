@@ -4,13 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { showSnackbar } from '@openmrs/esm-framework';
 import spanish from '../../../../translations/es.json';
 import english from '../../../../translations/en.json';
-import { createMockFractionationApi } from '../../../api/mock-fractionation.api';
+import { createMockFractionationApi } from '../../../../test/doubles/api/mock-fractionation.api';
 import { openmrsFractionationApi } from '../../../api/fractionation.api';
 import { FractionationPage } from './fractionation-page.component';
 import { FractionationWorkflow } from './fractionation-workflow.component';
 import { FractionationLabels } from './fractionation-documents.component';
 import { finalNodes, splitNode } from './fractionation-rules';
-import { labeledBatch, plannedBatch, reviewBatch } from './fractionation-test-fixtures';
+import {
+  labeledBatch,
+  plannedBatch,
+  reviewBatch,
+} from '../../../../test/doubles/sections/laboratory/fractionation/fractionation-test-fixtures';
 import { printDocument } from '../../../shared/print-document';
 
 vi.mock('@openmrs/esm-framework', () => ({
@@ -322,7 +326,7 @@ describe('fractionation UI', () => {
     expect(container.querySelector('script')).toBeNull();
     expect(screen.getAllByText(t('fractionationAutologousOnly'))).toHaveLength(2);
     expect(screen.getAllByText('ST-DEMO-002')).toHaveLength(2);
-    expect(screen.getAllByText(t('printPrototype'))).toHaveLength(2);
+    expect(screen.queryByText(/datos sintéticos/i)).not.toBeInTheDocument();
     expect(screen.getAllByText(t('fractionationInfectionWarning'))).toHaveLength(2);
   });
   it('keeps EN/ES keys in parity for all new fractionation content', () => {

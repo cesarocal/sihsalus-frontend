@@ -1,17 +1,17 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StrictMode, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMockApplicantSelectionApi } from '../../api/mock-applicant-selection.api';
+import { createMockApplicantSelectionApi } from '../../../test/doubles/api/mock-applicant-selection.api';
 import { ApplicantSelectionPage } from './applicant-selection-page.component';
 import { selectionMessages } from './selection-messages';
 import { SelectionStageFields } from './selection-stage-fields.component';
-import { validApplication } from './selection.test-helpers';
+import { validApplication } from '../../../test/doubles/sections/applicant-selection/selection.test-helpers';
 import { SelectionWorkflow } from './selection-workflow.component';
 import type { SelectionApplication, SelectionStep } from './selection.types';
 import { showSnackbar } from '@openmrs/esm-framework';
 
 vi.mock('@openmrs/esm-framework', () => ({
-  useConfig: () => ({ useMockData: true }),
+  useConfig: () => ({}),
   PageHeader: ({ children }: { children: ReactNode }) => <header>{children}</header>,
   PageHeaderContent: ({ title }: { title: string }) => <div>{title}</div>,
   useSession: () => ({ sessionLocation: { display: 'Hospital de prueba' } }),
@@ -534,7 +534,7 @@ describe('applicant selection UI', () => {
     expect(html).toContain('<td>Iquitos</td><td>1 día</td><td>2026-01-01</td>');
     expect(html).toContain('<td>Nauta</td><td>2 días</td><td>2026-01-02</td>');
     expect(html).toContain('data-signatures');
-    expect(html).toContain('NO VÁLIDO PARA USO CLÍNICO');
+    expect(html).not.toContain('NO VÁLIDO PARA USO CLÍNICO');
     const print = vi.fn();
     vi.spyOn(frame.contentWindow, 'focus').mockImplementation(() => {});
     Object.defineProperty(frame.contentWindow, 'print', { configurable: true, value: print });

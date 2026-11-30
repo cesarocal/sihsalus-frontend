@@ -91,39 +91,6 @@ export function requestComplete(order: TransfusionOrder): boolean {
   );
 }
 
-export function initialTransfusionRequest(order: TransfusionOrder, id = order.id): TransfusionRequest {
-  return {
-    id,
-    order,
-    revision: 1,
-    status: 'pending',
-    requesterStatus: 'PENDIENTE',
-    receivedAt: null,
-    sample: null,
-    assignments: [],
-    rounds: [],
-    events: [],
-    deliveredAt: null,
-    draft: {
-      reviewer: '',
-      reviewVerified: false,
-      consentVerified: false,
-      selectedUnitIds: [],
-      selectionVerified: false,
-      sample: {
-        code: `M-REC-${order.number}`,
-        historyNumber: order.historyNumber,
-        collectedAt: '',
-        collectedBy: '',
-      },
-      collectorName: '',
-      collectorDocument: '',
-      deliveredBy: '',
-      releaseVerified: false,
-    },
-  };
-}
-
 const bloodGroupPattern = /^(A|B|AB|O)([+−-])$/;
 const redCellDonors: Readonly<Record<string, readonly string[]>> = {
   O: ['O'],
@@ -198,7 +165,7 @@ export function selectionComplete(request: TransfusionRequest, units: TransferUn
 }
 export function sampleValid(sample: RecipientSample, order: TransfusionOrder): boolean {
   const age = (Date.now() - Date.parse(sample.collectedAt)) / 86400000;
-  // Conservative mock expiry; definitive patient-specific policy belongs to the backend.
+  // The backend enforces the definitive patient-specific expiry policy.
   return (
     sample.historyNumber === order.historyNumber &&
     !!sample.code &&

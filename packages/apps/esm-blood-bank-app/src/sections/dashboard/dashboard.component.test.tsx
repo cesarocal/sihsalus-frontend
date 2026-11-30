@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import spanish from '../../../translations/es.json';
 import { bloodBankPrivileges as p } from '../../access/blood-bank-privileges';
-import { mockBloodBankApi } from '../../api/mock-blood-bank.api';
+import { mockBloodBankApi } from '../../../test/doubles/api/mock-blood-bank.api';
 import { BloodBankApp } from '../../blood-bank-app.component';
 import { InventorySelector } from '../inventory/inventory-selector.component';
 import { componentTypes, eligibleSource } from '../laboratory/fractionation/fractionation-rules';
@@ -46,7 +46,7 @@ vi.mock('@sihsalus/esm-rbac', () => ({
   }) => (allowed.has(privilege) ? children : hideUnauthorized ? null : (fallback ?? <p>Sin acceso</p>)),
 }));
 vi.mock('@openmrs/esm-framework', () => ({
-  useConfig: () => ({ useMockData: true }),
+  useConfig: () => ({}),
   useSession: () => ({ sessionLocation: { display: 'Hospital DEMO' } }),
   useDebounce: (value: string) => value,
   formatDatetime: () => '31 oct 2026, 12:00',
@@ -817,9 +817,9 @@ describe('laboratory summary and exact pending shortcuts', () => {
     const row = (await within(table).findByText(unit.code)).closest('tr');
     if (!row) throw new Error('MISSING_UNIT_ROW');
     fireEvent.click(within(row).getByRole('link', { name: spanish.dashboard.fractionationAction }));
-    expect(
-      await screen.findByRole('checkbox', { name: `${spanish.processing.fractionationSelect} ${unit.code}` }),
-    ).toBeChecked();
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: `${spanish.processing.fractionationSelect} ${unit.code}` })).toBeChecked(),
+    );
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);
     expect(start).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

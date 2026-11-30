@@ -60,7 +60,6 @@ export function TransferRequestDocument({
       {print && (
         <>
           <style>{transferDocumentPrintCss}</style>
-          <p data-demo>{t('printPrototype')}</p>
         </>
       )}
       <h2>EG05-FR09: {t('transferRequestDocument')}</h2>
@@ -127,7 +126,6 @@ export function TransferCertificate({
       {print && (
         <>
           <style>{transferDocumentPrintCss}</style>
-          <p data-demo>{t('printPrototype')}</p>
         </>
       )}
       <h2>EG05-FR11: {t('transferCertificate')}</h2>

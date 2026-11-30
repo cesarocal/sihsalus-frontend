@@ -1,5 +1,7 @@
 # Atención de solicitudes transfusionales
 
+> Esta sección usa el OMOD de OpenMRS. Los escenarios de demostración documentados corresponden a pruebas históricas y los datos automatizados están en `test/doubles/`.
+
 El módulo ofrece emisión y recepción de solicitudes transfusionales con órdenes de
 OpenMRS bajo configuración explícita. Las rondas, el inventario y la entrega
 del circuito de prueba operan con datos sintéticos.
@@ -79,19 +81,9 @@ y `Add Encounters`. El Banco necesita sus permisos de módulo y Transfusiones
 junto con `Get Orders`, `Get Concepts`, `Get Patients`, `Get Encounters` y
 `Get Providers` para resolver las referencias de la orden, y `Edit Orders`
 para registrar la recepción. El REST de OpenMRS valida los permisos al ejecutar
-cada operación. Con `useMockData`, **Atender** abre el flujo de la prioridad
-correspondiente con componentes del catálogo y guarda su avance en el
-almacenamiento de la pestaña. La selección, las
-rondas y la entrega usan las unidades de prueba. Para una orden nueva, la
-verificación habilita el registro de recepción y la recepción confirmada
-habilita el avance hacia la muestra. Al avanzar se guarda una fecha y hora
-en el registro local de atención.
-
-Para pacientes sintéticos de hemovigilancia, la bandeja consulta los encuentros
-de entrega de OpenMRS. Si existe una entrega, muestra la orden como **Atendida**
-en el historial incluso al abrir otra sesión. Vuelve a comprobar el registro
-antes de abrir la atención y antes de entregar. **Recibida** es el estado que
-OpenMRS guarda al registrar la recepción de la orden.
+cada operación. Verificación registra la recepción antes de tomar la muestra.
+El OMOD conserva el estado de la atención y la entrega. Al confirmar la
+entrega, la solicitud aparece en el historial y queda fuera de la bandeja operativa.
 
 EG05-PC10 ubica la revisión de la integridad y legibilidad de la solicitud y
 el registro de fecha y hora de recepción antes de la toma de muestra. La API
@@ -265,37 +257,17 @@ y procesar y comunicar las pruebas de 001 y 006. TX-DEMO-0007 y TX-DEMO-0010
 solicitan dos glóbulos rojos O−. El inventario inicial tiene uno y bloquea
 el avance en Programada y Muy urgente, respectivamente.
 
-## Integración futura y Órdenes
+## Persistencia y Hemovigilancia
 
-El DDL aportado relaciona `banco_solicitud_transfusional.order_id` con `orders`,
-además de encuentro, detalles, muestras, órdenes/pruebas de compatibilidad,
-reservas y entrega. La solicitud clínica puede basarse en Order, mientras estos
-registros de dominio conservan la atención y trazabilidad del banco.
-
-El contrato propone `GET /ws/rest/v1/bloodbank/transfusion-requests` y operaciones
-de borrador, revisión, muestra, asignación, compatibilidad, comunicación y entrega, documentadas
-en `transfusions.api.ts`. **No hay un endpoint servidor desplegado**. Al desactivar
-`useMockData`, las órdenes configuradas admiten emisión, consulta y recepción.
-Antes de habilitar la atención con stock operativo: acordar payload/UUIDs, permisos de servidor,
-transacciones y bloqueos entre operadores, auditoría, idempotencia, identidad,
-consentimiento, reglas clínicas y política de datos sensibles.
-
-La emisión médica usa la extensión `order-basket-slot` vinculada al paciente y
-su visita. La relación entre la orden de OpenMRS y el OMOD de Banco de Sangre
-requiere la integración de backend.
-
-## Hemovigilancia de prueba
-
-En el frontend local con `useMockData`, la entrega de inventario simulado
-vinculada a un FR08 crea un encuentro de entrega para el paciente marcado con
-el atributo **Paciente sintético de hemovigilancia**. La ficha consulta los
-encuentros de ese paciente y abre el FR08 por su UUID. El código de la unidad
-y el UUID de la orden identifican cada hoja y reporte.
+La orden FR08 vive en OpenMRS. El OMOD guarda la preparación, la revisión,
+la muestra, la asignación, la compatibilidad, la comunicación y la entrega
+en sus recursos de Banco de Sangre. Las hojas de conducción e informes FR02
+se consultan en `/ws/rest/v1/bloodbank/hemovigilance` y se vinculan a la
+orden y a la unidad entregada.
 
 - Enfermería consulta las unidades entregadas y registra conducción y reporte
   FR02. El médico registra su revisión y Banco de Sangre la investigación.
-- Cada paso guarda un encuentro local con el tipo y el privilegio de edición
-  correspondiente. Las observaciones conservan el registro y la revisión
+- Cada paso se guarda en el OMOD con los permisos de edición correspondientes. Las observaciones conservan el registro y la revisión
   anterior cuando se actualiza la conducción.
 - La hoja identifica la solicitud y la unidad con el código estable
   `HC-<número de orden>-<código de unidad>`. Enfermería ve el médico y el CMP
@@ -320,13 +292,7 @@ y el UUID de la orden identifican cada hoja y reporte.
   la impresión del informe. El CEP y el CMP se toman del atributo activo
   `Número de Colegiatura` del proveedor vinculado a cada cuenta.
 - Los documentos A4 usan el formato institucional de conducción y el FR02,
-  con espacio para firmas físicas. Este circuito trabaja con el inventario y
-  los pacientes de prueba. La entrega clínica requiere el OMOD de Banco de Sangre.
-
-La preparación local requiere los tipos de encuentro, el concepto de texto y
-el atributo de paciente definidos en `hemovigilance.ts`, junto con los
-privilegios de ficha, registro, revisión e investigación del módulo. Los
-tipos de encuentro deben usar esos privilegios de edición en OpenMRS.
+  con espacio para firmas físicas.
 
 ## Validación y reversión
 

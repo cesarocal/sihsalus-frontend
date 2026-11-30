@@ -1,4 +1,16 @@
-import { Button, Search, Select, SelectItem, Tab, TabList, TabPanel, TabPanels, Tabs, Tag } from '@carbon/react';
+import {
+  Button,
+  InlineNotification,
+  Search,
+  Select,
+  SelectItem,
+  Tab,
+  TabList,
+  TabPanel,
+  TabPanels,
+  Tabs,
+  Tag,
+} from '@carbon/react';
 import { Add, RecentlyViewed } from '@carbon/react/icons';
 import { useCallback, useState } from 'react';
 import type { TransfersApi } from '../../api/transfers.api';
@@ -21,7 +33,7 @@ import { useTransfersTranslation } from './use-transfers-translation';
 export function TransfersPage({ api }: { api: TransfersApi }) {
   const t = useTransfersTranslation();
   const load = useCallback(() => api.list(), [api]);
-  const { data, loading, failed, reload } = useProcessingData(load);
+  const { data, loading, failed, reload } = useProcessingData(load, api.available !== false);
   const [tab, setTab] = useState(0);
   const direction: TransferDirection = tab === 0 ? 'incoming' : 'outgoing';
   const outgoing = direction === 'outgoing';
@@ -56,6 +68,13 @@ export function TransfersPage({ api }: { api: TransfersApi }) {
   );
   const title = t(outgoing ? 'transferOutgoingList' : 'transferInbox');
   const statuses = outgoing ? (['draft', 'issued'] as const) : (['draft', 'received', 'prepared'] as const);
+  if (api.available === false)
+    return (
+      <ProcessingPage title={t('transferTitle')} illustration="transfers">
+        <InlineNotification kind="info" hideCloseButton title={t('transferBackendUnavailable')} />
+      </ProcessingPage>
+    );
+
   const table = (
     <>
       <div className={shared.listHeading}>

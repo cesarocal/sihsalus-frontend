@@ -160,7 +160,7 @@ export function FractionationWorkflow({
     try {
       const operationUuid = recordPrint ? crypto.randomUUID() : '';
       printDocument(
-        <FractionationLabels batch={document} print showDemoMark={!document.canonical} t={t} />,
+        <FractionationLabels batch={document} print t={t} />,
         t('fractionationPrint'),
         () => setFailed('printFailed'),
         undefined,

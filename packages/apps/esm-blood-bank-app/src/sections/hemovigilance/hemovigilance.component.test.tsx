@@ -2,16 +2,20 @@ import { openmrsFetch, showSnackbar } from '@openmrs/esm-framework';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import spanish from '../../../translations/es.json';
-import { transfusionRequestsMock } from '../../mocks/transfusions.mock';
+import { transfusionRequestsMock } from '../../../test/doubles/mocks/transfusions.mock';
 import { printDocument } from '../../shared/print-document';
 import { listConsent } from '../consents/paper-consent.resource';
 import { localDateTime } from '../laboratory/screening/screening-rules';
 import { readLinkedFr08 } from '../transfusions/transfusion-order.resource';
 import type { Fields, Stage, UnitCase } from './hemovigilance';
 import { BankHemovigilance, HemovigilanceChart } from './hemovigilance.component';
-import { listPatientHemovigilance, saveHemovigilance, searchPremedications } from './hemovigilance.resource';
+import {
+  listClinicalPatientHemovigilance,
+  saveClinicalHemovigilance,
+  searchPremedications,
+} from './hemovigilance.resource';
 
-const session = vi.hoisted(() => ({ physician: false, useMockData: true }));
+const session = vi.hoisted(() => ({ physician: false }));
 const consentMetadata = vi.hoisted(() => ({
   donorEncounterTypeUuid: 'fr05',
   recipientEncounterTypeUuid: 'fr12',
@@ -19,7 +23,7 @@ const consentMetadata = vi.hoisted(() => ({
   encounterRoleUuid: 'role',
 }));
 vi.mock('@openmrs/esm-framework', () => ({
-  useConfig: () => ({ useMockData: session.useMockData, paperConsent: consentMetadata }),
+  useConfig: () => ({ paperConsent: consentMetadata }),
   useSession: () => ({
     authenticated: true,
     user: {
@@ -47,15 +51,17 @@ vi.mock(import('../transfusions/transfusion-order.resource'), async (load) => ({
   readLinkedFr08: vi.fn(),
 }));
 
-vi.mock(import('./hemovigilance.resource'), async (load) => ({
-  ...(await load()),
-  isLocalHemovigilance: () => true,
-  listPatientHemovigilance: vi.fn(),
-  saveHemovigilance: vi.fn(),
-  hemovigilanceSaveError: () => 'saveFailed',
-  actorLicense: async () => (session.physician ? 'CMP-1234' : 'CEP-5678'),
-  searchPremedications: vi.fn(),
-}));
+vi.mock(import('./hemovigilance.resource'), async (load) => {
+  const resource = await load();
+  return {
+    ...resource,
+    listClinicalPatientHemovigilance: vi.fn(resource.listClinicalPatientHemovigilance),
+    saveClinicalHemovigilance: vi.fn(resource.saveClinicalHemovigilance),
+    hemovigilanceSaveError: () => 'saveFailed',
+    actorLicense: async () => (session.physician ? 'CMP-1234' : 'CEP-5678'),
+    searchPremedications: vi.fn(),
+  };
+});
 
 vi.mock('../../shared/print-document', () => ({ printDocument: vi.fn() }));
 vi.mock('react-i18next', () => ({
@@ -110,16 +116,16 @@ async function openSheet() {
   return screen.getByRole('dialog', { name: 'Hoja de conducción de la unidad UNIT-20' });
 }
 
-it('saves conduction, reporting, review and investigation through the OMOD without using demo encounters', async () => {
+it('saves conduction, reporting, review and investigation through the OMOD', async () => {
   onTestFinished(() => {
-    session.useMockData = true;
     session.physician = false;
+    vi.mocked(listClinicalPatientHemovigilance).mockReset();
+    vi.mocked(saveClinicalHemovigilance).mockReset();
     vi.mocked(openmrsFetch).mockReset();
     vi.mocked(listConsent).mockReset();
     vi.mocked(readLinkedFr08).mockReset();
   });
   vi.clearAllMocks();
-  session.useMockData = false;
   session.physician = false;
   const order = {
     ...unit.order,
@@ -212,7 +218,7 @@ it('saves conduction, reporting, review and investigation through the OMOD witho
   chart.unmount();
 
   session.physician = false;
-  render(<BankHemovigilance orders={[]} onClose={vi.fn()} />);
+  render(<BankHemovigilance onClose={vi.fn()} />);
   const reviewed = within(await screen.findByRole('row', { name: /UNIT-20.*Revisada/ }));
   fireEvent.click(reviewed.getByRole('button', { name: 'Abrir FR02' }));
   const investigation = await screen.findByRole('textbox', { name: 'Reporte y recomendaciones' });
@@ -225,24 +231,26 @@ it('saves conduction, reporting, review and investigation through the OMOD witho
   });
   expect(openmrsFetch).toHaveBeenCalledWith(patientUrl, expect.objectContaining({ cache: 'no-store' }));
   expect(openmrsFetch).toHaveBeenCalledWith(queueUrl, expect.objectContaining({ cache: 'no-store' }));
-  expect(listPatientHemovigilance).not.toHaveBeenCalled();
-  expect(saveHemovigilance).not.toHaveBeenCalled();
 });
 
 describe('nursing transfusion monitoring', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     session.physician = false;
-    vi.mocked(listPatientHemovigilance).mockResolvedValue([
+    vi.mocked(listClinicalPatientHemovigilance).mockResolvedValue([
       unit,
       past,
       { ...past, dispatch: { ...past.dispatch, unitCode: 'DELIVERY-ONLY' }, sections: {} },
     ]);
-    vi.mocked(saveHemovigilance).mockImplementation(async (_unit, _stage, fields, actor) => ({
+    vi.mocked(saveClinicalHemovigilance).mockImplementation(async (_unit, _stage, fields) => ({
       uuid: 'conduction20',
       at: '2026-11-19T13:00:00Z',
       fields,
-      actor,
+      actor: {
+        name: session.physician ? 'Médico Ejemplo' : 'Enfermera Ejemplo',
+        personUuid: session.physician ? 'doctor' : 'nurse',
+        license: session.physician ? 'CMP-1234' : 'CEP-5678',
+      },
     }));
   });
 
@@ -250,7 +258,7 @@ describe('nursing transfusion monitoring', () => {
     const conduction = past.sections.conduction;
     const finished = { ...conduction, fields: { ...conduction.fields, endTime: '13:15' } };
     const interruption = { ...conduction, fields: { startTime: '12:30', stopTime: '13:15' } };
-    vi.mocked(listPatientHemovigilance).mockResolvedValue([
+    vi.mocked(listClinicalPatientHemovigilance).mockResolvedValue([
       unit,
       past,
       { ...unit, dispatch: { ...unit.dispatch, unitCode: 'UNIT-COMPLETED' }, sections: { conduction: finished } },
@@ -322,7 +330,7 @@ describe('nursing transfusion monitoring', () => {
     fireEvent.change(dialog.getByLabelText('Hora de término'), { target: { value: '13:30' } });
     fireEvent.click(save);
     const confirm = within(screen.getByRole('dialog', { name: 'Enviar Hoja de conducción a revisión' }));
-    expect(saveHemovigilance).toHaveBeenCalledTimes(1);
+    expect(saveClinicalHemovigilance).toHaveBeenCalledTimes(1);
     fireEvent.click(confirm.getByRole('button', { name: 'Guardar y enviar' }));
     await waitFor(() => expect(dialog.getByLabelText('Talla (cm)')).toHaveAttribute('readonly'));
     expect(sheet).toBeVisible();
@@ -333,7 +341,7 @@ describe('nursing transfusion monitoring', () => {
     expect(reactions.getByRole('checkbox', { name: 'Tos', checked: false })).toBeVisible();
     fireEvent.click(markedHistory);
     expect(markedHistory).toBeChecked();
-    expect(saveHemovigilance).toHaveBeenCalledTimes(2);
+    expect(saveClinicalHemovigilance).toHaveBeenCalledTimes(2);
     expect(dialog.queryByRole('button', { name: 'Guardar registro' })).toBeNull();
     expect(dialog.queryByRole('button', { name: 'Imprimir hoja' })).toBeNull();
     expect(showSnackbar).toHaveBeenCalledWith(
@@ -349,7 +357,7 @@ describe('nursing transfusion monitoring', () => {
 
   it('prints the saved monitoring sheet for a physician', async () => {
     session.physician = true;
-    vi.mocked(listPatientHemovigilance).mockResolvedValue([
+    vi.mocked(listClinicalPatientHemovigilance).mockResolvedValue([
       {
         ...unit,
         sections: {
@@ -397,7 +405,7 @@ describe('nursing transfusion monitoring', () => {
   });
 
   it('leaves the sheet and its values open when saving fails', async () => {
-    vi.mocked(saveHemovigilance).mockRejectedValueOnce(new Error('Test rejection'));
+    vi.mocked(saveClinicalHemovigilance).mockRejectedValueOnce(new Error('Test rejection'));
     const dialog = within(await openSheet());
     fireEvent.change(dialog.getByLabelText('Hora de inicio'), { target: { value: '09:30' } });
     fireEvent.change(dialog.getByLabelText('Hora 1'), { target: { value: '09:35' } });
@@ -418,7 +426,7 @@ describe('nursing transfusion monitoring', () => {
       patientId: '22222222-2222-4222-8222-222222222222',
       encounterId: '33333333-3333-4333-8333-333333333333',
     };
-    vi.mocked(listPatientHemovigilance).mockResolvedValue([{ ...unit, order: clinicalOrder }]);
+    vi.mocked(listClinicalPatientHemovigilance).mockResolvedValue([{ ...unit, order: clinicalOrder }]);
     const granted = {
       uuid: 'fr12-verified',
       decision: 'granted' as const,
@@ -443,7 +451,7 @@ describe('nursing transfusion monitoring', () => {
     expect(save).toBeEnabled();
     fireEvent.click(save);
     expect(await dialog.findByText(spanish.hemovigilance.currentConsentRequired)).toBeVisible();
-    expect(saveHemovigilance).not.toHaveBeenCalled();
+    expect(saveClinicalHemovigilance).not.toHaveBeenCalled();
   });
 
   it('records an interruption without replacing the consent originally verified at the start', async () => {
@@ -462,7 +470,7 @@ describe('nursing transfusion monitoring', () => {
         },
       },
     };
-    vi.mocked(listPatientHemovigilance).mockResolvedValue([recorded]);
+    vi.mocked(listClinicalPatientHemovigilance).mockResolvedValue([recorded]);
     vi.mocked(listConsent).mockResolvedValue([
       {
         uuid: 'withdrawal-fr12',
@@ -484,7 +492,7 @@ describe('nursing transfusion monitoring', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Guardar registro' }));
     fireEvent.click(screen.getByRole('button', { name: 'Guardar y enviar' }));
     await waitFor(() =>
-      expect(saveHemovigilance).toHaveBeenCalledWith(
+      expect(saveClinicalHemovigilance).toHaveBeenCalledWith(
         recorded,
         'conduction',
         expect.objectContaining({
@@ -494,7 +502,6 @@ describe('nursing transfusion monitoring', () => {
           consentInterruptionUuid: 'withdrawal-fr12',
           consentInterruptedVolume: '22',
         }),
-        expect.anything(),
       ),
     );
     expect(await dialog.findByText(spanish.hemovigilance.consentInterruptionSaved)).toBeVisible();
@@ -550,7 +557,7 @@ describe('nursing transfusion monitoring', () => {
     expect(report.queryByLabelText('Hora de notificación al Banco de Sangre')).toBeNull();
     expect(report.getByLabelText('Cantidad transfundida (mL)')).toBeVisible();
     expect(report.queryByRole('button', { name: 'Imprimir FR08' })).toBeNull();
-    expect(saveHemovigilance).toHaveBeenCalledWith(
+    expect(saveClinicalHemovigilance).toHaveBeenCalledWith(
       unit,
       'conduction',
       expect.objectContaining({
@@ -563,7 +570,6 @@ describe('nursing transfusion monitoring', () => {
         responsiblePhysician: 'Doctora Ejemplo',
         physicianRegistration: 'CMP-1234',
       }),
-      expect.objectContaining({ personUuid: 'nurse' }),
     );
     expect(showSnackbar).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success', isLowContrast: true }));
     expect(report.getByText('CEP-5678')).toBeVisible();
@@ -592,7 +598,7 @@ describe('nursing transfusion monitoring', () => {
     }
     fireEvent.click(report.getByRole('button', { name: 'Guardar registro' }));
     await waitFor(() =>
-      expect(saveHemovigilance).toHaveBeenCalledWith(
+      expect(saveClinicalHemovigilance).toHaveBeenCalledWith(
         expect.anything(),
         'report',
         expect.objectContaining({
@@ -605,7 +611,6 @@ describe('nursing transfusion monitoring', () => {
           systolicAfter: '130',
           diastolicAfter: '85',
         }),
-        expect.objectContaining({ license: 'CEP-5678' }),
       ),
     );
   });
@@ -614,7 +619,7 @@ describe('nursing transfusion monitoring', () => {
     session.physician = true;
     const reportAt = '2026-11-19T11:10:00Z';
     const reviewedAt = '2026-11-19T13:00:00Z';
-    vi.mocked(listPatientHemovigilance).mockResolvedValue([
+    vi.mocked(listClinicalPatientHemovigilance).mockResolvedValue([
       {
         ...unit,
         dispatch: { ...unit.dispatch, component: 'lowVolumeRedCells' },
@@ -672,16 +677,11 @@ describe('nursing transfusion monitoring', () => {
     fireEvent.click(review);
     const confirmation = within(screen.getByRole('dialog', { name: 'Confirmar revisión del FR02' }));
     expect(confirmation.getByText('El reporte pasará al estado Revisada.')).toBeVisible();
-    expect(saveHemovigilance).not.toHaveBeenCalled();
+    expect(saveClinicalHemovigilance).not.toHaveBeenCalled();
     fireEvent.click(confirmation.getByRole('button', { name: 'Registrar revisión' }));
     await waitFor(() => expect(print).toBeEnabled());
     expect(report.queryByLabelText('Hora de notificación al Banco de Sangre')).not.toBeInTheDocument();
-    expect(saveHemovigilance).toHaveBeenCalledWith(
-      expect.anything(),
-      'review',
-      {},
-      expect.objectContaining({ license: 'CMP-1234' }),
-    );
+    expect(saveClinicalHemovigilance).toHaveBeenCalledWith(expect.anything(), 'review', {});
     fireEvent.click(print);
     fireEvent.click(print);
     expect(printDocument).toHaveBeenCalledTimes(2);
@@ -717,12 +717,12 @@ describe('nursing transfusion monitoring', () => {
     fireEvent.click(confirmation().getByRole('button', { name: /Salir/ }));
     expect(screen.queryByRole('dialog', { name: 'Hoja de conducción de la unidad UNIT-20' })).toBeNull();
     await waitFor(() => expect(screen.getByRole('row', { name: /UNIT-20/ })).toBeVisible());
-    expect(saveHemovigilance).not.toHaveBeenCalled();
+    expect(saveClinicalHemovigilance).not.toHaveBeenCalled();
   });
 
   it('displays a historical undetermined status outside the current choices', async () => {
     const previous = past.sections.conduction;
-    vi.mocked(listPatientHemovigilance).mockResolvedValue([
+    vi.mocked(listClinicalPatientHemovigilance).mockResolvedValue([
       {
         ...unit,
         sections: { conduction: { ...previous, fields: { ...previous.fields, cardiovascular: 'undetermined' } } },

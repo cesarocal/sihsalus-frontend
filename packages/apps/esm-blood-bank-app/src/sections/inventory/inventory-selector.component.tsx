@@ -16,7 +16,7 @@ import type { InventoryOperation, InventoryUnit } from './inventory.types';
 import { canSeal, disposalEligibleStatuses, inventoryDisplayDate, inventoryStatusKey } from './inventory-rules';
 
 const bloodGroups = screeningBloodGroups.flatMap((abo) => screeningRhFactors.map((rh) => `${abo}${rh}`));
-const componentName = (value: string) => normalizeSearch(value.replace(/\s*\(DEMO\)$/i, '').trim());
+const componentName = (value: string) => normalizeSearch(value.trim());
 
 type TagColor = NonNullable<TagProps<'div'>['type']>;
 

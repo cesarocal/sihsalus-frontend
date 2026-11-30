@@ -4,11 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { showSnackbar } from '@openmrs/esm-framework';
 import spanish from '../../../../translations/es.json';
-import { createMockApplicantSelectionApi } from '../../../api/mock-applicant-selection.api';
-import { createMockProcessingApi } from '../../../api/mock-blood-bank-processing.api';
+import { createMockApplicantSelectionApi } from '../../../../test/doubles/api/mock-applicant-selection.api';
+import { createMockProcessingApi } from '../../../../test/doubles/api/mock-blood-bank-processing.api';
 import { ScreeningPage } from './screening-page.component';
 import { localDateTime, screeningCategory } from './screening-rules';
-import { screeningResultsFixture } from './screening-test-fixtures';
+import { screeningResultsFixture } from '../../../../test/doubles/sections/laboratory/screening/screening-test-fixtures';
 import type { ScreeningCategory, ScreeningTest } from './screening.types';
 import { printDocument } from '../../../shared/print-document';
 

@@ -1,4 +1,4 @@
-/** Eight causes listed in EG10-PC01's annotation to identifying units for disposal. Mock catalog, not concept IDs. */
+/** Eight labels listed in EG10-PC01 for identifying units for disposal. */
 export const disposalCauses = [
   'expired',
   'openCircuit',

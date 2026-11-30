@@ -1,5 +1,7 @@
 # Tamizaje: colas e informes por origen
 
+> Esta sección usa el OMOD de OpenMRS. Los escenarios de demostración documentados corresponden a pruebas históricas y los datos automatizados están en `test/doubles/`.
+
 El flujo de Tamizaje de donantes usa muestras y órdenes de laboratorio en OpenMRS
 en modo real. El modo de demostración conserva sus datos sintéticos por pestaña.
 
@@ -82,7 +84,7 @@ tubos requieren un contrato posterior.
 
 ## Persistencia en OpenMRS
 
-Con `useMockData=false`, el OMOD vincula la muestra real a una orden nativa
+El OMOD vincula la muestra real a una orden nativa
 de Tamizaje en la visita del postulante. El registro de preaféresis se vincula
 directamente al postulante. El resultado final conserva las observaciones
 codificadas por ensayo, la información sanguínea y las recomendaciones de
@@ -100,7 +102,7 @@ enlazada a la ronda de la muestra.
 El usuario requiere acceso al laboratorio, perfil de proveedor y permisos de
 OpenMRS para las escrituras clínicas de su etapa.
 
-## Datos de demostración
+## Datos históricos de prueba
 
 En una sesión mock nueva hay:
 

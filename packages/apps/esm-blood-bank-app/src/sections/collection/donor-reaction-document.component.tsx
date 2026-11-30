@@ -37,7 +37,6 @@ export const donorReactionPrintCss = `${processingPrintCss}
   .rad-mark { display: inline-flex; align-items: center; gap: 3pt; }
   .rad-mark-box { display: inline-grid; place-items: center; width: 8pt; height: 8pt; border: 1px solid #333; font-size: 7pt; line-height: 1; }
   .rad-signature { width: 45%; margin: 9pt 4pt 3pt auto; text-align: center; border-top: 1px solid #666; padding-top: 2pt; }
-  [data-demo] { font-size: 8pt; padding: 3pt; font-weight: normal; }
 `;
 
 type Facts = Array<[string, string | undefined]>;
@@ -264,7 +263,6 @@ export function DonorReactionPrint({
           <strong>“NERI RIVADENEYRA RAMOS”</strong>
           <span>Río Napo, Maynas, Loreto, Perú</span>
         </div>
-        <small data-demo>{t('radMockPrintNotice')}</small>
       </header>
       <h1>{t('radInstitutionalTitle')}</h1>
       <p className="rad-print-status">{t(report.assessment ? 'radEvaluatedStatus' : 'radPending')}</p>

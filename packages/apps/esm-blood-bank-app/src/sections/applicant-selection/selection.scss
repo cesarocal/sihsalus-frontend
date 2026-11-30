@@ -374,10 +374,6 @@
   padding: layout.$spacing-06;
   border: 1px solid $ui-03;
   background: $ui-02;
-  // Printed documents have isolated styles and retain the synthetic-data watermark.
-  [data-demo] {
-    display: none;
-  }
   header {
     text-align: center;
     h2 {

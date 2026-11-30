@@ -1,5 +1,7 @@
 # Transferencias de unidades
 
+> Esta sección conserva sus rutas y privilegios. La gestión requiere endpoints del OMOD. Los flujos descritos a continuación corresponden al diseño y a pruebas históricas.
+
 Prototipo integrado en `/blood-bank/transfers`, protegido por
 `app:home.bancoSangre.transferencias` y el permiso de entrada del módulo.
 No modifica login, navegación global ni el backend. Los registros sintéticos

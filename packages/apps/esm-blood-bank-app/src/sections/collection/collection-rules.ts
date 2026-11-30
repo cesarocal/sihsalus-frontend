@@ -1,10 +1,8 @@
-import { ageOnDate, calculateReturnDate, isDate, today } from '../applicant-selection/selection-rules';
+import { ageOnDate, isDate, today } from '../applicant-selection/selection-rules';
 import type { SelectionApplication } from '../applicant-selection/selection.types';
 import type { CollectionRecord, CollectionStep } from './collection.types';
 import type { DonorReactionIdentity } from './donor-reaction';
 import { bagLotExceedsLimit } from '../../shared/text-field-contracts';
-
-export const collectionSampleDefaults = { sampleType: 'Sangre', sampleContainer: 'Tubo' };
 
 export function fullName(application: SelectionApplication) {
   return `${application.personal.givenName} ${application.personal.familyName}`.trim();
@@ -30,41 +28,6 @@ export function collectionReactionIdentity(record: CollectionRecord): DonorReact
     height: application.physical.height,
     hemoglobin: application.physical.hemoglobin,
     hematocrit: application.physical.hematocrit,
-  };
-}
-export function newCollection(application: SelectionApplication): CollectionRecord {
-  const date = today();
-  return {
-    id: `mock-collection-${application.id}`,
-    revision: 0,
-    application: structuredClone(application),
-    unitCode: `BB-${application.number}`,
-    sampleCode: `M-${application.number}`,
-    completedSteps: [],
-    status: 'pending',
-    unitStatus: 'prepared',
-    label: {
-      component: '',
-      anticoagulant: '',
-      preservative: '',
-      sedimentingAgent: '',
-      service: '',
-      collectedBy: '',
-      leukocytesReduced: false,
-      recipientName: application.admission.beneficiaryName,
-      recipientDocument: application.admission.beneficiaryDocument,
-      recipientService: '',
-      recipientHistory: '',
-      ...collectionSampleDefaults,
-    },
-    extractedVolume: '',
-    registry: { date, bagLot: '', complications: '', extractionStatus: '', attendedBy: '' },
-    certificate: {
-      resultsAvailableOn: calculateReturnDate(date, '10', 'days') ?? '',
-      emailConsent: '',
-      email: application.personal.email,
-    },
-    updatedAt: '',
   };
 }
 // Storage bounds (DECIMAL(8,2)), not a clinical collection-volume recommendation.

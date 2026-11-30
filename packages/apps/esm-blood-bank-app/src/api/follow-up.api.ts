@@ -1,6 +1,7 @@
 import type { FollowUpCase, FollowUpKind, FollowUpWorkspace } from '../sections/follow-up/follow-up.types';
 
 export interface FollowUpApi {
+  available?: boolean;
   list(kind: FollowUpKind): Promise<FollowUpWorkspace>;
   save(record: FollowUpCase, advance?: boolean): Promise<FollowUpCase>;
   registerSample(record: FollowUpCase, personId: string): Promise<FollowUpCase>;
@@ -17,6 +18,7 @@ const unavailable = async (): Promise<never> => {
   throw new Error('FOLLOW_UP_BACKEND_NOT_IMPLEMENTED');
 };
 export const openmrsFollowUpApi: FollowUpApi = {
+  available: false,
   list: unavailable,
   save: unavailable,
   registerSample: unavailable,

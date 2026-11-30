@@ -15,7 +15,7 @@ export type TransfusionPriority = 'scheduled' | 'urgent' | 'veryUrgent';
 export interface TransfusionOrder {
   id: string;
   number: string;
-  /** OpenMRS UUIDs for issued orders and synthetic references for mock requests. */
+  /** OpenMRS references for issued orders. */
   patientId: string;
   encounterId: string;
   orderer: string;

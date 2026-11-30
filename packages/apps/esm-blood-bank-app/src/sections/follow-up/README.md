@@ -1,5 +1,7 @@
 # Seguimientos al donante y al receptor
 
+> Esta sección conserva sus rutas y privilegios. La gestión requiere endpoints del OMOD. Los flujos descritos a continuación corresponden al diseño y a pruebas históricas.
+
 Flujos navegables EG05-PC15 y EG05-PC16 con datos sintéticos y adaptadores mock.
 
 ## Alcance

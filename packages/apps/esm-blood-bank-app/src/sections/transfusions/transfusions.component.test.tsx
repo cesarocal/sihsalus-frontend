@@ -6,14 +6,13 @@ import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import english from '../../../translations/en.json';
 import spanish from '../../../translations/es.json';
-import { createMockTransfusionsApi } from '../../api/mock-transfusions.api';
+import { createMockTransfusionsApi } from '../../../test/doubles/api/mock-transfusions.api';
 import { openmrsTransfusionsApi } from '../../api/transfusions.api';
 import { BloodBankPageIllustration } from '../../shared/blood-bank-page-illustration.component';
 import { formatListDate } from '../../shared/format-list-date';
 import { printDocument } from '../../shared/print-document';
 import { WarningConfirmation } from '../../shared/warning-confirmation.component';
 import { recipientConsentChanged } from '../consents/paper-consent.resource';
-import { demoMetadata } from '../hemovigilance/hemovigilance';
 import { CompatibilityPage } from '../laboratory/compatibility/compatibility-page.component';
 import { CompatibilityWorkflow } from '../laboratory/compatibility/compatibility-workflow.component';
 import { localDateTime } from '../laboratory/screening/screening-rules';
@@ -437,7 +436,7 @@ describe('transfusion attention, sample pairing and dispatch UI', () => {
     expect(dialog.queryByText('FR12-TEST')).not.toBeInTheDocument();
   });
 
-  it.each([true, false])('keeps recorded returns read-only with demo mode %s', async (useMockData) => {
+  it.each([true, false])('keeps returns read-only when consent access is %s', async (canReadConsent) => {
     consentConfig.enabled = true;
     const api = createMockTransfusionsApi();
     if (!api.prepareIssuedRequest) throw new Error('MISSING_ISSUED_WORKFLOW');
@@ -498,27 +497,6 @@ describe('transfusion attention, sample pairing and dispatch UI', () => {
     const { bookEntries } = await api.list();
     const original = bookEntries.find(({ unitCode }) => unitCode === code(1));
     if (!original) throw new Error('MISSING_DISPATCH');
-    const dispatch = {
-      uuid: 'dispatch-encounter',
-      patient: issued.patient,
-      encounterType: { uuid: demoMetadata.encounters.dispatch },
-      encounterDatetime: original.at,
-      obs: [
-        {
-          concept: { uuid: demoMetadata.text },
-          value: JSON.stringify({
-            version: 1,
-            orderId: issued.uuid,
-            kind: 'dispatch',
-            deliveredUnits: bookEntries.map(({ component, unitCode, at }) => ({
-              component,
-              unitCode,
-              deliveredAt: at,
-            })),
-          }),
-        },
-      ],
-    };
     const consent = {
       uuid: '44444444-4444-4444-8444-444444444444',
       patient: issued.patient,
@@ -542,18 +520,8 @@ describe('transfusion attention, sample pairing and dispatch UI', () => {
     };
     vi.mocked(openmrsFetch).mockImplementation(async (url) => {
       const path = String(url);
-      if (!useMockData && path.includes('fr12-type')) throw new Error('Encounter read not permitted');
-      const data = path.includes('/order?')
-        ? { results: [issued] }
-        : path.includes('/patient/')
-          ? { person: { attributes: [{ attributeType: { uuid: demoMetadata.testPatient }, value: 'true' }] } }
-          : {
-              results: path.includes('fr12-type')
-                ? [consent]
-                : path.includes(demoMetadata.encounters.dispatch)
-                  ? [dispatch]
-                  : [],
-            };
+      if (!canReadConsent && path.includes('fr12-type')) throw new Error('Encounter read not permitted');
+      const data = { results: path.includes('/order?') ? [issued] : path.includes('fr12-type') ? [consent] : [] };
       return { data } as FetchResponse<unknown>;
     });
     const historicalApi = {
@@ -577,12 +545,12 @@ describe('transfusion attention, sample pairing and dispatch UI', () => {
         };
       },
     };
-    render(<TransfusionsPage api={historicalApi} orderConfig={fr08Config} useMockData={useMockData} />);
+    render(<TransfusionsPage api={historicalApi} orderConfig={fr08Config} />);
     const history = screen.getByRole('button', { name: t('txHistory') });
     await waitFor(() => expect(history).toBeEnabled());
     fireEvent.click(history);
     const dialog = within(await screen.findByRole('dialog', { name: t('txHistory') }));
-    if (useMockData) {
+    if (canReadConsent) {
       const closure = dialog.getByRole('row', { name: /ORD-44.*Cancelada por revocación/ });
       fireEvent.click(within(closure).getByRole('button', { name: t('txViewDetail') }));
       const returned = within(dialog.getByRole('region', { name: t('txReturnHistory') }));
@@ -604,7 +572,7 @@ describe('transfusion attention, sample pairing and dispatch UI', () => {
     expect((await api.list()).bookEntries).toEqual(bookEntries);
   });
 
-  it('puts an issued request with a persisted dispatch in history when the tab has no local delivery record', async () => {
+  it('keeps a completed OMOD request out of the inbox when its linked order still says received', async () => {
     const api = createMockTransfusionsApi();
     const { order } = (await api.list()).requests[0];
     const issued = {
@@ -619,44 +587,34 @@ describe('transfusion attention, sample pairing and dispatch UI', () => {
       orderer: { display: order.orderer },
       instructions: JSON.stringify({ format: 'EG05-FR08/v1', request: order }),
     };
-    const deliveredAt = new Date().toISOString();
-    const dispatch = {
-      patient: { uuid: order.patientId },
-      encounterType: { uuid: demoMetadata.encounters.dispatch },
-      encounterDatetime: deliveredAt,
-      obs: [
-        {
-          concept: { uuid: demoMetadata.text },
-          value: JSON.stringify({
-            version: 1,
-            orderId: issued.uuid,
-            kind: 'dispatch',
-            deliveredUnits: [{ unitCode: code(1), deliveredAt }],
-          }),
-        },
-      ],
+    const workspace = await api.list();
+    const saved = {
+      ...workspace.requests[0],
+      issuedOrder: true as const,
+      status: 'delivered' as const,
+      deliveredAt: order.requestedAt,
+      order: { ...order, id: issued.uuid, number: issued.orderNumber },
     };
     const prepareIssuedRequest = vi.fn(api.prepareIssuedRequest);
-    vi.mocked(openmrsFetch).mockImplementation(async (url) => {
-      const data = String(url).includes('/patient/')
-        ? { person: { attributes: [{ attributeType: { uuid: demoMetadata.testPatient }, value: 'true' }] } }
-        : String(url).includes('/encounter?')
-          ? { results: [dispatch] }
-          : { results: [issued] };
-      return { data } as FetchResponse<unknown>;
-    });
-    render(<TransfusionsPage api={{ ...api, prepareIssuedRequest }} orderConfig={fr08Config} />);
+    vi.mocked(openmrsFetch).mockResolvedValue({ data: { results: [issued] } } as FetchResponse<unknown>);
+    render(
+      <TransfusionsPage
+        api={{ ...api, list: async () => ({ ...workspace, requests: [saved] }), prepareIssuedRequest }}
+        orderConfig={fr08Config}
+      />,
+    );
 
-    const inbox = within(await screen.findByRole('table', { name: t('txInbox') }));
+    const history = screen.getByRole('button', { name: t('txHistory') });
+    await waitFor(() => expect(history).toBeEnabled());
+    const inbox = within(screen.getByRole('table', { name: t('txInbox') }));
     expect(inbox.queryByRole('row', { name: /ORD-17/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: t('txHistory') }));
+    fireEvent.click(history);
     const delivered = await screen.findByRole('row', { name: /ORD-17/ });
     expect(delivered).toHaveTextContent(t('txDelivered'));
     expect(within(delivered).queryByRole('button', { name: t('txAttend') })).not.toBeInTheDocument();
-    fireEvent.click(within(delivered).getByRole('button', { name: t('txViewDetail') }));
-    expect(screen.getByText(t('fr08Title'))).toBeInTheDocument();
     expect(prepareIssuedRequest).not.toHaveBeenCalled();
   });
+
   it('reviews the received order and history, prints without registering, then registers the sample on Continue', async () => {
     const api = createMockTransfusionsApi();
     const request = (await api.list()).requests[0];

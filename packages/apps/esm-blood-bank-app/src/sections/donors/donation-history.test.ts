@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { donorDetailsMock } from '../../mocks/donors.mock';
+import { donorDetailsMock } from '../../../test/doubles/mocks/donors.mock';
 import { emptyDonationHistoryFilters, filterDonationHistory, validDonationHistoryRange } from './donation-history';
 
 const donation = donorDetailsMock[0].donations[0];

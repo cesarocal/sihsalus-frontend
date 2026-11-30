@@ -1,5 +1,4 @@
 import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
-import type { BloodBankConfig } from '../config-schema';
 import type {
   DisposalSignatories,
   InventoryOperation,
@@ -162,14 +161,4 @@ export async function getDisposalSignatoryName(uuid?: string): Promise<string> {
   );
   if (data?.uuid !== personUuid) throw new Error('INVENTORY_SIGNATORY_UNAVAILABLE');
   return data.preferredName?.display?.trim() ?? '';
-}
-
-export function createDisposalSignatoriesLoader(config: BloodBankConfig['inventoryDisposalSignatories']) {
-  return async (): Promise<DisposalSignatories> => {
-    const [serviceResponsible, epidemiologyResponsible] = await Promise.all([
-      getDisposalSignatoryName(config?.servicePersonUuid),
-      getDisposalSignatoryName(config?.epidemiologyPersonUuid),
-    ]);
-    return { serviceResponsible, epidemiologyResponsible };
-  };
 }

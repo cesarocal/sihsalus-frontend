@@ -65,14 +65,12 @@ export function FractionationLabels({
   actual = false,
   print = false,
   nodeId,
-  showDemoMark = true,
   t,
 }: {
   batch: FractionationBatch;
   actual?: boolean;
   print?: boolean;
   nodeId?: string;
-  showDemoMark?: boolean;
   t: ProcessingTranslate;
 }) {
   return (
@@ -92,7 +90,6 @@ export function FractionationLabels({
           };
           return (
             <article data-label key={node.id} className={shared.report} style={{ breakAfter: 'page' }}>
-              {showDemoMark && <p data-demo>{t('printPrototype')}</p>}
               <h2>{t(componentDefinitions[node.component].key)}</h2>
               <BloodGroupLabel value={label.bloodGroup} t={t} />
               <dl>
@@ -195,7 +192,7 @@ export function FractionationReview({ batch, t }: { batch: FractionationBatch; t
           .filter((node) => node.parentId !== null)
           .map((node) => (
             <AccordionItem key={node.id} title={`${t(componentDefinitions[node.component].key)} — ${node.code}`}>
-              <FractionationLabels batch={batch} nodeId={node.id} actual showDemoMark={false} t={t} />
+              <FractionationLabels batch={batch} nodeId={node.id} actual t={t} />
             </AccordionItem>
           ))}
       </Accordion>

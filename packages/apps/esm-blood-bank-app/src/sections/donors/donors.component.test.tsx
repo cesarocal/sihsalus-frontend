@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockBloodBankApi } from '../../api/mock-blood-bank.api';
+import { mockBloodBankApi } from '../../../test/doubles/api/mock-blood-bank.api';
 import { BloodBankApp } from '../../blood-bank-app.component';
 import { bloodBankPrivileges } from '../../access/blood-bank-privileges';
 import { MemoryRouter } from 'react-router-dom';
@@ -21,7 +21,7 @@ vi.mock('@sihsalus/esm-rbac', () => ({
 }));
 
 vi.mock('@openmrs/esm-framework', () => ({
-  useConfig: () => ({ useMockData: true }),
+  useConfig: () => ({}),
   PageHeader: ({
     title,
     illustration,

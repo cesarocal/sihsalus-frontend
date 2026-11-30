@@ -1,4 +1,4 @@
-/** Existing mock policy, not a verified contract for a deployed OMOD. */
+/** Frontend text limits. */
 export const bagLotTextContract = { maxUtf16Units: 50 } as const;
 export const observationsTextContract = { maxUtf16Units: 500 } as const;
 

@@ -35,7 +35,8 @@ import {
   validateCollectionDraft,
   validVolume,
 } from './collection-rules';
-import { PaperConsentSummary, useDonorConsentSubject, usePaperConsent } from '../consents/paper-consent.component';
+import { PaperConsentSummary, usePaperConsent } from '../consents/paper-consent.component';
+import { donorConsentSubject } from '../consents/paper-consent.resource';
 import {
   collectionSteps,
   type CollectionConceptField,
@@ -82,7 +83,7 @@ export function CollectionWorkflow({
   const [newReaction, setNewReaction] = useState(false);
   const stage = collectionSteps[step];
   const finalized = storedRecord.status === 'completed';
-  const consentSubject = useDonorConsentSubject(initial.application);
+  const consentSubject = donorConsentSubject(initial.application);
   const checkingConsent = !finalized && !storedRecord.completedSteps.includes('volume') ? consentSubject : undefined;
   const consent = usePaperConsent(checkingConsent);
   const consentGranted = !checkingConsent || consent.latest?.decision === 'granted';

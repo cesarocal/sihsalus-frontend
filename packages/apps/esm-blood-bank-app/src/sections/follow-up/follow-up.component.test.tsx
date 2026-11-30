@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import spanish from '../../../translations/es.json';
-import { createMockFollowUpApi } from '../../api/mock-follow-up.api';
+import { createMockFollowUpApi } from '../../../test/doubles/api/mock-follow-up.api';
 import { printDocument } from '../../shared/print-document';
 import { FollowUpPage } from './follow-up-page.component';
 import { FollowUpReport } from './follow-up-report.component';
@@ -129,7 +129,7 @@ describe('follow-up inboxes, detail, history and PRONAHEBAS forms', () => {
       render(<FollowUpReport record={record} t={t} print />);
       expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(t(kind === 'donor' ? 'fr13' : 'fr14'));
       expect(screen.getAllByRole('table')).toHaveLength(3);
-      expect(screen.getByText(t('syntheticPrint'))).toBeInTheDocument();
+      expect(screen.queryByText(/datos sintéticos/i)).not.toBeInTheDocument();
       expect(screen.getByRole('table', { name: t('originIdentity') })).toHaveTextContent(record.detection.person.name);
       expect(
         screen.getByRole('table', {

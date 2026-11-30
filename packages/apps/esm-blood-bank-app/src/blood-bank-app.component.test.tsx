@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { bloodBankPrivileges } from './access/blood-bank-privileges';
 import type { BloodBankApi } from './api/blood-bank.api';
-import { mockBloodBankApi } from './api/mock-blood-bank.api';
+import { mockBloodBankApi } from '../test/doubles/api/mock-blood-bank.api';
 import { BloodBankApp } from './blood-bank-app.component';
 
 const allowedPrivileges = vi.hoisted(() => new Set<string>());

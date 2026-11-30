@@ -1,6 +1,4 @@
-import type { CollectionRecord } from '../../collection/collection.types';
 import { isDate } from '../../applicant-selection/selection-rules';
-import { collectionSampleDefaults, fullName } from '../../collection/collection-rules';
 import { normalizeSearch } from '../../../shared/normalize-search';
 import {
   screeningBloodGroups,
@@ -8,7 +6,6 @@ import {
   screeningRhFactors,
   screeningSpecialties,
   screeningTests,
-  type ApheresisCandidate,
   type ScreeningCategory,
   type ScreeningRecord,
   type ScreeningResult,
@@ -24,53 +21,6 @@ export function formatScreeningCollectionTime(value: string) {
   return match ? `${match[3]}-${match[2]}-${match[1]} ${match[4]}` : value;
 }
 
-export function newScreening(collection: CollectionRecord): ScreeningRecord {
-  return newScreeningSample({
-    id: `mock-screening-${collection.id}`,
-    collectionId: collection.id,
-    origin: { type: 'postExtraction', collectionId: collection.id },
-    unitCode: collection.unitCode,
-    sampleCode: collection.sampleCode,
-    applicationNumber: collection.application.number,
-    applicantName: fullName(collection.application),
-    documentNumber: collection.application.admission.documentNumber,
-    sampleType: collection.label.sampleType.trim() || collectionSampleDefaults.sampleType,
-    sampleContainer: collection.label.sampleContainer.trim() || collectionSampleDefaults.sampleContainer,
-  });
-}
-/** Common empty panel; provenance and identity must be supplied by the source adapter. */
-export function newScreeningSample(
-  identity: Pick<
-    ScreeningRecord,
-    | 'id'
-    | 'origin'
-    | 'collectionId'
-    | 'unitCode'
-    | 'sampleCode'
-    | 'applicationNumber'
-    | 'applicantName'
-    | 'documentNumber'
-    | 'sampleType'
-    | 'sampleContainer'
-  >,
-): ScreeningRecord {
-  return {
-    ...identity,
-    revision: 0,
-    collectedOn: localDateTime(),
-    receivedOn: '',
-    receivedBy: '',
-    identityVerified: false,
-    performedOn: '',
-    performedBy: '',
-    tests: Object.fromEntries(screeningTests.map((test) => [test, { result: '' }])) as ScreeningRecord['tests'],
-    validatedBy: '',
-    validatedAt: null,
-    result: '',
-    completedSteps: [],
-    status: 'pending',
-  };
-}
 export function screeningCategory(record: ScreeningRecord): ScreeningCategory | null {
   const origin = record.origin?.type;
   if (origin === 'followUp') return 'followUps';
@@ -87,20 +37,6 @@ export function screeningOriginLabel(record: ScreeningRecord) {
   if (record.origin?.type === 'followUp')
     return record.origin.subject === 'donor' ? 'donorFollowUp' : 'recipientFollowUp';
   return record.origin?.type === 'apheresis' ? 'apheresisSample' : 'postExtractionSample';
-}
-export function newApheresisScreening(candidate: ApheresisCandidate): ScreeningRecord {
-  return newScreeningSample({
-    id: `mock-apheresis-${candidate.applicationId}`,
-    origin: { type: 'apheresis', applicationId: candidate.applicationId },
-    collectionId: '',
-    unitCode: '',
-    sampleCode: `M-AF-${candidate.applicationNumber}`,
-    applicationNumber: candidate.applicationNumber,
-    applicantName: candidate.applicantName,
-    documentNumber: candidate.documentNumber,
-    sampleType: 'Sangre (DEMO)',
-    sampleContainer: 'Tubo (DEMO)',
-  });
 }
 export function globalScreeningResult(record: ScreeningRecord) {
   const results = screeningTests.map((test) => record.tests[test]?.result);

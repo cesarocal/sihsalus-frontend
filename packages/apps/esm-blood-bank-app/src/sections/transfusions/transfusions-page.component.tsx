@@ -23,11 +23,6 @@ import {
 } from '../consents/paper-consent.resource';
 import { hemoPrivileges } from '../hemovigilance/hemovigilance';
 import { BankHemovigilance } from '../hemovigilance/hemovigilance.component';
-import {
-  isLocalHemovigilance,
-  listRecordedDeliveries,
-  recordDemoDispatch,
-} from '../hemovigilance/hemovigilance.resource';
 import { IssuedTransfusionOrderDialog } from './issued-transfusion-order-dialog.component';
 import { transfusionBloodGroupLabel } from './transfusion-blood-group';
 import { TransfusionHistory } from './transfusion-history.component';
@@ -74,44 +69,32 @@ interface InboxRow {
   canReceive?: boolean;
 }
 
-export function TransfusionsPage({
-  api,
-  orderConfig,
-  useMockData = true,
-}: {
-  api: TransfusionsApi;
-  orderConfig?: TransfusionOrderConfig;
-  useMockData?: boolean;
-}) {
+export function TransfusionsPage({ api, orderConfig }: { api: TransfusionsApi; orderConfig?: TransfusionOrderConfig }) {
   const t = useTransfusionsTranslation();
   const { authenticated, user } = useSession();
   const { paperConsent } = useConfig<BloodBankConfig>();
   const configured = configuredTransfusionOrders(orderConfig) ? orderConfig : undefined;
   const readableConfig = authenticated && configured && userHasAccess(bankOrderRead, user) ? configured : undefined;
-  const loadWorkspace = useMockData || Boolean(api.prepareIssuedRequest && readableConfig) || !configured;
-  const verifyDelivery = Boolean(readableConfig && isLocalHemovigilance(useMockData));
+  const loadWorkspace = Boolean(api.prepareIssuedRequest && readableConfig) || !configured;
   const load = useCallback(() => api.list(), [api]);
   const workspace = useProcessingData(load, loadWorkspace);
   const loadIssued = useCallback(async () => {
     const issued = readableConfig ? await listIssuedTransfusionOrders(readableConfig) : [];
-    const [delivered, consents] = await Promise.all([
-      verifyDelivery ? listRecordedDeliveries(issued.map(({ order }) => order)) : new Map<string, string>(),
-      paperConsent
-        ? listLatestRecipientConsents(
-            paperConsent,
-            issued.map(({ order }) => order),
-          )
-        : undefined,
-    ]);
+    const consents = paperConsent
+      ? await listLatestRecipientConsents(
+          paperConsent,
+          issued.map(({ order }) => order),
+        )
+      : undefined;
     const reconciliations = await Promise.allSettled(
       Array.from(consents ?? [], async ([id, record]) => {
-        if (!loadWorkspace || !record || !closesTransfusion(record.decision) || delivered.has(id)) return false;
+        if (!loadWorkspace || !record || !closesTransfusion(record.decision)) return false;
         return api.cancelIssuedRequest?.(id, { ...record, decision: record.decision });
       }),
     );
     const reconciled = reconciliations.some((result) => result.status === 'fulfilled' && result.value);
-    return { issued, delivered, consents, reconciled };
-  }, [api, loadWorkspace, paperConsent, readableConfig, verifyDelivery]);
+    return { issued, consents, reconciled };
+  }, [api, loadWorkspace, paperConsent, readableConfig]);
   const orders = useProcessingData(loadIssued, Boolean(readableConfig));
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
@@ -148,27 +131,15 @@ export function TransfusionsPage({
     (workspaceFailed || ordersFailed) && !(loadWorkspace && !workspaceFailed) && !(readableConfig && !ordersFailed);
   const archiveUnavailable = loading || (!readableConfig && (!loadWorkspace || workspaceFailed));
   const issued = readableConfig && !ordersFailed ? (orders.data?.issued ?? []) : [];
-  const canInvestigate = Boolean(
-    readableConfig && (!useMockData || isLocalHemovigilance(useMockData)) && userHasAccess(hemoPrivileges.bank, user),
-  );
+  const canInvestigate = Boolean(readableConfig && userHasAccess(hemoPrivileges.bank, user));
   const issuedById = new Map(issued.map((item) => [item.order.id, item]));
   const requests = loadWorkspace && !workspaceFailed ? (workspace.data?.requests ?? []) : [];
   const requestById = new Map(requests.filter((item) => item.issuedOrder).map((item) => [item.order.id, item]));
   const shownRequests = requests.filter((item) => !item.issuedOrder || issuedById.has(item.order.id));
-  const recordedDeliveries = issued.flatMap(({ order }) => {
-    const deliveredAt = orders.data?.delivered.get(order.id);
-    return deliveredAt ? [{ order, deliveredAt }] : [];
-  });
   const consentClosures = issued.flatMap(({ order }) => {
     const record = orders.data?.consents?.get(order.id);
     return record && closesTransfusion(record.decision)
-      ? [
-          {
-            order,
-            record,
-            dispatched: orders.data?.delivered.has(order.id) || Boolean(requestById.get(order.id)?.deliveredAt),
-          },
-        ]
+      ? [{ order, record, dispatched: Boolean(requestById.get(order.id)?.deliveredAt) }]
       : [];
   });
   const canEditOrders = Boolean(readableConfig && userHasAccess('Edit Orders', user));
@@ -177,7 +148,7 @@ export function TransfusionsPage({
       .filter((request) => !request.issuedOrder)
       .map((request) => ({ order: request.order, statusKey: transfusionStatusKeys[request.status], request })),
     ...issued
-      .filter((item) => !orders.data?.delivered.has(item.order.id))
+      .filter((item) => requestById.get(item.order.id)?.status !== 'delivered')
       .map((item) => {
         const existing = requestById.get(item.order.id);
         const currentConsent = orders.data?.consents?.get(item.order.id);
@@ -192,16 +163,16 @@ export function TransfusionsPage({
           !paperConsent || !isClinicalUuid(item.order.id) || Boolean(orders.data?.consents?.has(item.order.id));
         const canReceive = canEditOrders && canCheckConsent && !closed && !item.stopped && !item.fulfillerStatus;
         const canPrepare = Boolean(
-          (useMockData || canEditOrders) &&
-            canCheckConsent &&
-            !closed &&
-            !workspaceFailed &&
-            api.prepareIssuedRequest &&
-            !item.order.otherComponent &&
-            !item.stopped &&
-            (canReceive ||
-              item.fulfillerStatus === 'RECEIVED' ||
-              (!item.fulfillerStatus && existing && existing.status !== 'pending')),
+          canEditOrders &&
+          canCheckConsent &&
+          !closed &&
+          !workspaceFailed &&
+          api.prepareIssuedRequest &&
+          !item.order.otherComponent &&
+          !item.stopped &&
+          (canReceive ||
+            item.fulfillerStatus === 'RECEIVED' ||
+            (!item.fulfillerStatus && existing && existing.status !== 'pending')),
         );
         const request = canPrepare ? existing : undefined;
         return {
@@ -266,11 +237,6 @@ export function TransfusionsPage({
     setPreparing(true);
     setPrepareFailed('');
     try {
-      if (item.issued && verifyDelivery && (await listRecordedDeliveries([item.order])).has(item.order.id)) {
-        setPrepareFailed('txAlreadyDelivered');
-        reloadOrders();
-        return;
-      }
       if (item.issued && paperConsent && isClinicalUuid(item.order.id)) {
         const [record] = await listConsent(paperConsent, recipientConsentSubject(item.order));
         if (record && closesTransfusion(record.decision)) {
@@ -436,18 +402,9 @@ export function TransfusionsPage({
           orderConfig={readableConfig}
           units={workspace.data?.units ?? []}
           api={api}
-          beforeDelivery={
-            verifyDelivery
-              ? async (order) => {
-                  if ((await listRecordedDeliveries([order])).has(order.id))
-                    throw new Error('TRANSFUSION_ALREADY_DELIVERED');
-                }
-              : undefined
-          }
-          onDelivered={verifyDelivery ? recordDemoDispatch : undefined}
           onSaved={() => {
             workspace.reload();
-            if (verifyDelivery || !useMockData) reloadOrders();
+            reloadOrders();
           }}
           onClose={() => {
             setActive(null);
@@ -470,7 +427,6 @@ export function TransfusionsPage({
       {archive === 'history' && (
         <TransfusionHistory
           requests={shownRequests}
-          recordedDeliveries={recordedDeliveries}
           consentClosures={consentClosures}
           returnDispatches={workspace.data?.bookEntries}
           returnRecords={workspace.data?.returns}
@@ -478,9 +434,7 @@ export function TransfusionsPage({
           t={t}
         />
       )}
-      {reactionQueue && canInvestigate && (
-        <BankHemovigilance orders={issued.map(({ order }) => order)} onClose={() => setReactionQueue(false)} />
-      )}
+      {reactionQueue && canInvestigate && <BankHemovigilance onClose={() => setReactionQueue(false)} />}
       {archive === 'book' && (
         <TransfusionHistory
           bookEntries={(workspace.data?.bookEntries ?? []).filter((entry) =>

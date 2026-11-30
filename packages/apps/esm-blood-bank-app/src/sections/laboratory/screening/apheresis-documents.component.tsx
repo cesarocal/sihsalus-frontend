@@ -27,7 +27,6 @@ export function ApheresisCandidateReview({ candidate, t }: { candidate: Apheresi
 export function ApheresisTubeLabel({ record, t }: { record: ScreeningRecord; t: ProcessingTranslate }) {
   return (
     <article className={styles.report} data-label>
-      <p data-demo>{t('printPrototype')}</p>
       <h2>{t('sampleLabel')}</h2>
       <ScreeningIdentity record={record} t={t} />
     </article>

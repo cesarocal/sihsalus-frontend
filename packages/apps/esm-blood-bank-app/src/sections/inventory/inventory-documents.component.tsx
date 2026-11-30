@@ -32,7 +32,7 @@ export const qualitySealPrintCss = `${processingPrintCss}
 `;
 
 // Fixture markers are presentation text. Unit identifiers remain verbatim for traceability.
-const labelText = (value?: string) => value?.replace(/\s*\(DEMO\)|\bDEMO\b|datos sint[eé]ticos/gi, '').trim();
+const labelText = (value?: string) => value?.trim();
 
 export function QualitySeals({
   operation,

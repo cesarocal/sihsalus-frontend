@@ -1,4 +1,6 @@
-# Extracción y Tamizaje - prototipo con mocks
+# Extracción y Tamizaje
+
+> Esta sección usa el OMOD de OpenMRS. Los escenarios de demostración documentados corresponden a pruebas históricas y los datos automatizados están en `test/doubles/`.
 
 ## Alcance
 
@@ -47,7 +49,7 @@ El panel proviene de los documentos entregados y necesita validación del protoc
 - `../../api/blood-bank-processing.api.ts`: `CollectionApi` y `ScreeningApi`; rutas propuestas `/ws/rest/v1/bloodbank/collections` y `/ws/rest/v1/bloodbank/screenings`.
 - `../../api/mock-{blood-bank-processing.api,processing-store}.ts`: persistencia y fixtures.
 
-`useMockData=false` usa el adaptador del OMOD. El servidor exige
+El servidor exige
 `bloodbank.experimentalPersistenceEnabled=true`, el privilegio de Extracción,
 un proveedor y una ubicación activa. Los borradores conservan una revisión y las
 etapas confirmadas registran la extracción y su relación con la unidad o la

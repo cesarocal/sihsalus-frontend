@@ -13,9 +13,6 @@ export interface PaperConsentConfig {
   documentConceptUuid: string;
   donorDocumentConceptUuid?: string;
   encounterRoleUuid: string;
-  demoDonorApplicationId?: string;
-  demoDonorPatientUuid?: string;
-  demoDonorVisitUuid?: string;
 }
 
 export interface BloodBankConfig {
@@ -29,10 +26,6 @@ export interface BloodBankConfig {
     documentIdentifierTypeUuids: string[];
   };
   collectionLabelConcepts?: CollectionLabelConceptConfig;
-  inventoryDisposalSignatories?: {
-    servicePersonUuid?: string;
-    epidemiologyPersonUuid?: string;
-  };
   laboratoryCatalogs?: {
     modifierLocationUuid?: string;
     storageTemperatureSetUuid?: string;
@@ -41,7 +34,6 @@ export interface BloodBankConfig {
   };
   dashboardExpiryWarningDays?: number;
   enabled: boolean;
-  useMockData: boolean;
 }
 
 export const configSchema = {
@@ -51,9 +43,6 @@ export const configSchema = {
     documentConceptUuid: { _type: Type.String, _default: '859c470f-bfc5-407b-98f0-cabe3450f4c9' },
     donorDocumentConceptUuid: { _type: Type.String, _default: '6bf0deda-1386-4ba8-97ee-512cb1e12f01' },
     encounterRoleUuid: { _type: Type.String, _default: 'a0b03050-c99b-11e0-9572-0800200c9a66' },
-    demoDonorApplicationId: { _type: Type.String, _default: '' },
-    demoDonorPatientUuid: { _type: Type.String, _default: '' },
-    demoDonorVisitUuid: { _type: Type.String, _default: '' },
   },
   transfusionOrders: {
     orderTypeUuid: { _type: Type.String, _default: '', _description: 'UUID del tipo de orden transfusional.' },
@@ -70,18 +59,6 @@ export const configSchema = {
       _elements: { _type: Type.UUID },
       _default: [],
       _description: 'Tipos de documento de identidad en orden de preferencia.',
-    },
-  },
-  inventoryDisposalSignatories: {
-    servicePersonUuid: {
-      _type: Type.String,
-      _default: '',
-      _description: 'Persona designada como responsable del Banco de Sangre para el acta de eliminación.',
-    },
-    epidemiologyPersonUuid: {
-      _type: Type.String,
-      _default: '',
-      _description: 'Persona designada como representante de Epidemiología para el acta de eliminación.',
     },
   },
   laboratoryCatalogs: {
@@ -129,14 +106,5 @@ export const configSchema = {
     _description:
       'Días de anticipación del recordatorio operativo de vencimientos en Inicio (1 a 365). No modifica la caducidad ni la aptitud de una unidad.',
   },
-  enabled: {
-    _type: Type.Boolean,
-    _default: true,
-    _description: 'Habilita el microfrontend de Banco de Sangre.',
-  },
-  useMockData: {
-    _type: Type.Boolean,
-    _default: true,
-    _description: 'Usa datos locales mientras la API de Banco de Sangre no esté disponible.',
-  },
+  enabled: { _type: Type.Boolean, _default: true, _description: 'Habilita el microfrontend de Banco de Sangre.' },
 };

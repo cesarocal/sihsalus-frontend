@@ -7,7 +7,7 @@ import {
   validateFinal,
   validateStep,
 } from './selection-rules';
-import { validApplication } from './selection.test-helpers';
+import { validApplication } from '../../../test/doubles/sections/applicant-selection/selection.test-helpers';
 
 describe('selection rules', () => {
   it('calculates completed years and rejects impossible dates', () => {

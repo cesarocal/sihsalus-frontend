@@ -43,7 +43,6 @@ export function FollowUpReport({
         [data-follow-up-report] td, [data-follow-up-report] th { border:1px solid #111; padding:1mm; height:5mm; vertical-align:middle; }
         [data-follow-up-report] th { text-align:center; font-weight:bold; }
         [data-follow-up-report] .signature { margin:14mm 0 0 auto; width:64%; border-top:1px solid #111; text-align:center; padding:2mm 0; font-size:9pt; }
-        [data-follow-up-report] .demo { margin-top:4mm; text-align:center; font-size:8pt; }
       `}</style>
       )}
       <h2>
@@ -219,7 +218,6 @@ export function FollowUpReport({
         <br />
         {t('signature')}
       </p>
-      {print && <p className="demo">{t('syntheticPrint')}</p>}
     </article>
   );
 }

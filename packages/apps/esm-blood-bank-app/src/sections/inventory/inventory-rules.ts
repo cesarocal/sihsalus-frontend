@@ -30,7 +30,7 @@ export const intakeOnlyInventoryStatuses: readonly InventorySummary['status'][] 
   'En proceso de eliminación',
 ];
 
-// Mock states used until the configured stock-state concepts are available.
+// Display states for inventory.
 export const disposalEligibleStatuses: ReadonlySet<InventorySummary['status']> = new Set([
   'Cuarentena',
   'En fraccionamiento',

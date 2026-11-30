@@ -1,5 +1,7 @@
 # Fraccionamiento
 
+> Esta sección usa el OMOD de OpenMRS. Los escenarios de demostración documentados corresponden a pruebas históricas y los datos automatizados están en `test/doubles/`.
+
 Ruta: `/blood-bank/laboratory/fractionation`. Requiere
 `app:home.bancoSangre.laboratorio.fraccionamiento`, además del acceso al módulo
 en el shell. El guard existente impide consultar datos sin el privilegio.
@@ -133,7 +135,7 @@ El formato de impresión actual utiliza la plantilla del navegador.
 
 ## Persistencia en OpenMRS
 
-`useMockData=false` conecta la bandeja con las unidades de `banco_unidad`
+La aplicación conecta la bandeja con las unidades de `banco_unidad`
 vinculadas a la extracción. El OMOD exige el privilegio de Fraccionamiento,
 `bloodbank.experimentalPersistenceEnabled=true`, un proveedor activo asociado
 a la cuenta y una ubicación activa. Al iniciar un lote, registra el proceso,

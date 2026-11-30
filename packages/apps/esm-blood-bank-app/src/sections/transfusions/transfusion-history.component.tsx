@@ -41,7 +41,6 @@ function ConsentClosureDetail({ closure }: { closure: ConsentClosure }) {
 export function TransfusionHistory({
   requests = [],
   bookEntries,
-  recordedDeliveries = [],
   consentClosures = [],
   returnDispatches = [],
   returnRecords = [],
@@ -53,7 +52,6 @@ export function TransfusionHistory({
       requests: TransfusionRequest[];
       compatibility?: boolean;
       bookEntries?: never;
-      recordedDeliveries?: { order: TransfusionOrder; deliveredAt: string }[];
       consentClosures?: ConsentClosure[];
       returnDispatches?: TransfusionBookEntry[];
       returnRecords?: TransfusionReturnView[];
@@ -62,7 +60,6 @@ export function TransfusionHistory({
       bookEntries: TransfusionBookEntry[];
       requests?: never;
       compatibility?: never;
-      recordedDeliveries?: never;
       consentClosures?: never;
       returnDispatches?: never;
       returnRecords?: never;
@@ -92,7 +89,6 @@ export function TransfusionHistory({
   const localHistory = requests.filter((item) =>
     compatibility ? item.rounds.some((round) => !!round.completedAt) : item.status === 'delivered',
   );
-  const localIds = new Set(localHistory.map((request) => request.order.id));
   const dispatchedClosures = new Map(
     consentClosures.filter(({ dispatched }) => dispatched).map((closure) => [closure.order.id, closure]),
   );
@@ -112,16 +108,6 @@ export function TransfusionHistory({
       request,
       closure: dispatchedClosures.get(request.order.id),
     })),
-    ...recordedDeliveries
-      .filter(({ order }) => !localIds.has(order.id))
-      .map(({ order, deliveredAt }) => ({
-        id: order.id,
-        order,
-        at: deliveredAt,
-        statusKey: transfusionStatusKeys.delivered,
-        request: undefined,
-        closure: dispatchedClosures.get(order.id),
-      })),
     ...consentClosures.map((closure) => ({
       id: `${closure.order.id}/${closure.record.uuid}`,
       order: closure.order,

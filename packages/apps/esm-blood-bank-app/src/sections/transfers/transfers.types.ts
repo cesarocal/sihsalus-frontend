@@ -59,7 +59,7 @@ export interface TransferUnit extends InventoryUnit {
 export interface TransferRequest {
   id: string;
   revision: number;
-  /** Omitted in previously saved mocks; those records are incoming requests. */
+  /** Older records without a direction are treated as incoming requests. */
   direction?: TransferDirection;
   status: TransferStatus;
   data: TransferRequestData;

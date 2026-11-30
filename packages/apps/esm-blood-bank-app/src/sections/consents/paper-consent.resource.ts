@@ -1,7 +1,6 @@
 import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
 import type { PaperConsentConfig } from '../../config-schema';
 import type { SelectionApplication } from '../applicant-selection/selection.types';
-import { isHemovigilanceTestPatient } from '../hemovigilance/hemovigilance.resource';
 import type { TransfusionOrder } from '../transfusions/transfusions.types';
 
 type Ref = { uuid: string };
@@ -20,7 +19,6 @@ export type ConsentSubject = {
   service?: string;
   bed?: string;
   priority?: TransfusionOrder['priority'];
-  demo?: boolean;
 };
 export type Decision = 'granted' | 'declined' | 'revoked' | 'emergency';
 export const recipientConsentChanged = 'blood-bank-recipient-consent-changed';
@@ -65,21 +63,15 @@ const endpoint = (path: string, params: Record<string, string>) =>
   `${restBaseUrl}/${path}?${new URLSearchParams(params)}`;
 const requestOptions = { cache: 'no-store', rejectOnAuthFailure: true } as const;
 
-export function donorConsentSubject(
-  application: SelectionApplication,
-  metadata?: PaperConsentConfig,
-  localDemo = false,
-): ConsentSubject {
-  const demo = localDemo && application.id === metadata?.demoDonorApplicationId;
+export function donorConsentSubject(application: SelectionApplication): ConsentSubject {
   return {
     kind: 'donor',
     id: application.id,
     number: application.number,
-    patientId: (demo ? metadata.demoDonorPatientUuid : application.patientUuid) ?? '',
-    contextId: (demo ? metadata.demoDonorVisitUuid : application.visitUuid) ?? '',
+    patientId: application.patientUuid ?? '',
+    contextId: application.visitUuid ?? '',
     name: [application.personal.givenName, application.personal.familyName].filter(Boolean).join(' '),
     identification: `${application.admission.documentType} ${application.admission.documentNumber}`,
-    demo,
   };
 }
 
@@ -201,8 +193,6 @@ function consentEntries(metadata: PaperConsentConfig, subject: ConsentSubject, r
 
 async function consentEncounters(metadata: PaperConsentConfig, subject: ConsentSubject) {
   if (!hasSubject(subject)) throw new Error('CONSENT_MISSING_CONTEXT');
-  if (subject.demo && !(await isHemovigilanceTestPatient(subject.patientId)))
-    throw new Error('CONSENT_TEST_PATIENT_REQUIRED');
   const rows = await readConsentEncounters(subject.patientId, encounterType(metadata, subject.kind));
   return consentEntries(metadata, subject, rows);
 }

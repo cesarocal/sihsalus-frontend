@@ -154,7 +154,7 @@ export function FractionationHistory({
                     const savePrint = detail.canonical ? recordPrint : undefined;
                     const operation = savePrint ? crypto.randomUUID() : '';
                     printDocument(
-                      <FractionationLabels batch={detail} print showDemoMark={!detail.canonical} t={t} />,
+                      <FractionationLabels batch={detail} print t={t} />,
                       t('fractionationPrint'),
                       () => setPrintFailed(true),
                       undefined,

@@ -11,7 +11,6 @@ import { moduleName } from '../../constants';
 import { formatListDate } from '../../shared/format-list-date';
 import { notifySuccess } from '../../shared/notify-success';
 import { printDocument } from '../../shared/print-document';
-import type { SelectionApplication } from '../applicant-selection/selection.types';
 import { localDateTime } from '../laboratory/screening/screening-rules';
 import {
   type ConsentInput,
@@ -19,7 +18,6 @@ import {
   type ConsentSubject,
   closesTransfusion,
   consentFormat,
-  donorConsentSubject,
   isClinicalUuid,
   listConsent,
   recipientConsentChanged,
@@ -32,13 +30,6 @@ import { RecipientConsentDocument, recipientConsentPrintCss } from './recipient-
 export function useConsentTranslation() {
   const { t } = useTranslation(moduleName);
   return (key: keyof typeof spanish.paperConsent) => String(t(`paperConsent.${key}`, spanish.paperConsent[key]));
-}
-
-export function useDonorConsentSubject(application: SelectionApplication) {
-  const { paperConsent, useMockData } = useConfig<BloodBankConfig>();
-  const localDemo = Boolean(useMockData && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname));
-  const subject = donorConsentSubject(application, paperConsent, localDemo);
-  return subject.demo || isClinicalUuid(application.patientUuid) || useMockData === false ? subject : undefined;
 }
 
 export function usePaperConsent(subject?: ConsentSubject, monitor = false) {

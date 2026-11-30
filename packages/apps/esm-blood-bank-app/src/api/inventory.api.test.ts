@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newInventoryOperation } from '../sections/inventory/inventory-rules';
 import type { IntakeDraft, IntakeReceipt, IntakeSubmission } from '../sections/inventory/unit-intake/unit-intake.types';
 import { openmrsInventoryApi, openmrsUnitIntakeApi } from './inventory.api';
-import { createMockUnitIntakeApi } from './mock-unit-intake.api';
+import { createMockUnitIntakeApi } from '../../test/doubles/api/mock-unit-intake.api';
 
 vi.mock('@openmrs/esm-framework', () => ({ openmrsFetch: vi.fn() }));
 

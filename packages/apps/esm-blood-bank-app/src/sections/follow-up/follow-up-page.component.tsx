@@ -1,6 +1,7 @@
 import { formatListDate } from '../../shared/format-list-date';
 import {
   Button,
+  InlineNotification,
   ComposedModal,
   ModalBody,
   ModalHeader,
@@ -29,7 +30,7 @@ import styles from './follow-up.scss';
 export function FollowUpPage({ kind, api }: { kind: FollowUpKind; api: FollowUpApi }) {
   const t = useFollowUpTranslation();
   const load = useCallback(() => api.list(kind), [api, kind]);
-  const { data, loading, failed, reload } = useProcessingData(load);
+  const { data, loading, failed, reload } = useProcessingData(load, api.available !== false);
   const [search, setSearch] = useState('');
   const [stage, setStage] = useState('');
   const [history, setHistory] = useState(false);
@@ -97,6 +98,13 @@ export function FollowUpPage({ kind, api }: { kind: FollowUpKind; api: FollowUpA
       t={t}
     />
   );
+  if (api.available === false)
+    return (
+      <ProcessingPage title={title} illustration={kind === 'donor' ? 'donorFollowUp' : 'recipientFollowUp'}>
+        <InlineNotification kind="info" hideCloseButton title={t('followUpBackendUnavailable')} />
+      </ProcessingPage>
+    );
+
   return (
     <ProcessingPage
       title={title}

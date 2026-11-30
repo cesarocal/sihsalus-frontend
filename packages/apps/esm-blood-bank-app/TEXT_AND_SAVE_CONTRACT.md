@@ -5,7 +5,7 @@
 Aplicación al ESM del contrato upstream
 [text-input-and-save-feedback](https://github.com/sihsalus/sihsalus-frontend/blob/4e4fb34d4b836767e629841e99582eb424a78559/docs/clinical/text-input-and-save-feedback.md),
 referenciado por `CONTRIBUTING.md` actualizado el 29 de septiembre de 2026.
-El contrato aplica al ESM y a sus adaptadores mock y OpenMRS. La integración con
+El contrato aplica al ESM y a sus adaptadores de OpenMRS. La integración con
 el OMOD depende de la configuración y los privilegios del entorno. Las pruebas
 usan datos de prueba.
 
@@ -13,12 +13,12 @@ usan datos de prueba.
 
 | Aspecto                        | Definición actual                                                                                                                                                                                                                                                     |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Campo y destino mock           | `CollectionRecord.registry.bagLot`, clave `sihsalus.blood-bank.processing.mock.v1` en `sessionStorage`                                                                                                                                                                |
+| Campo y destino                | `CollectionRecord.registry.bagLot` se envía al OMOD al guardar el registro de donación.                                                                                                                                                                               |
 | Definición compartida          | `src/shared/text-field-contracts.ts`: máximo heredado de 50 unidades UTF-16                                                                                                                                                                                           |
 | Conteo                         | `String.length`, sin recortar espacios ni normalizar Unicode. Un emoji suplementario cuenta como dos unidades; CRLF cuenta como dos                                                                                                                                   |
 | Motivo                         | Conservar el límite técnico que ya tenía el registro y corregir su omisión en borradores; no es un umbral clínico nuevo                                                                                                                                               |
 | Referencia de modelo propuesta | Los DDL entregados, `DDL_Banco_Sangre.sql` y `DDL_Banco_y_Nucleo.sql`, declaran `lote_bolsa varchar(50)`. No acreditan un OMOD desplegado ni su unidad de conteo                                                                                                      |
-| Garantías frontend y mock      | Contador y error accesibles; validación antes de guardar borrador o etapa y en el adaptador; sin `maxLength`, recorte ni sustitución silenciosa                                                                                                                       |
+| Garantías del frontend         | Contador y error accesibles; validación antes de guardar borrador o etapa y en el adaptador; sin `maxLength`, recorte ni sustitución silenciosa                                                                                                                       |
 | Compatibilidad histórica       | Leer/reabrir conserva el valor completo. Un intento de escritura incompatible se rechaza sin cambiar la copia guardada; un borrador editable admite corrección explícita. Un registro cerrado sigue siendo de consulta, sin desbloquearlo ni migrarlo automáticamente |
 | Pendiente backend              | Confirmar endpoint, DTO, esquema desplegado, charset, límite y unidad de conteo; acordar compatibilidad/migración antes de conectar el adaptador real                                                                                                                 |
 
@@ -30,7 +30,7 @@ editable, incluso si no puede guardarse.
 
 ## Observaciones de Banco de Sangre
 
-El frontend y los adaptadores mock admiten hasta 500 unidades UTF-16 por campo
+El frontend admite hasta 500 unidades UTF-16 por campo
 de observaciones en examen físico, precalificación, fraccionamiento y
 detección de seguimientos.
 Se conserva el texto completo al exceder el límite y el formulario pide
@@ -64,10 +64,7 @@ no se cambian en este ajuste.
   etiquetas, volumen, registro, constancia, recepción, resultados o validación.
 - Solo se anuncia éxito después de resolver la escritura configurada. Las etapas
   intermedias no anuncian selección, extracción o tamizaje finalizados.
-- Los avisos ya no afirman **en esta pestaña**: en modo mock se usa almacenamiento
-  de la pestaña y en modo API se guarda en el OMOD local. Ninguno de los dos
-  implica persistencia clínica completa, sincronización, uso offline durable
-  ni envío de correo. Cerrar la pestaña puede perder solo el avance mock.
+- Los avisos de guardado confirman la respuesta del OMOD.
 - La salida distingue `saved`, `unchanged`, `failed` y descarte. Un formulario
   guardado sin nueva edición se cierra sin escribir, incrementar su revisión
   ni emitir un aviso de éxito. Una ficha nueva todavía puede crear un borrador.
@@ -85,13 +82,13 @@ no se cambian en este ajuste.
   finalizar exige confirmación y registra salida/entradas en cuarentena de forma
   atómica. Una impresión no demuestra verificación física ni persistencia backend.
 
-Los adaptadores de Selección, Extracción, Tamizaje y Fraccionamiento están activos
-solo cuando `useMockData=false`; los tres últimos requieren además un interruptor
-experimental en el OMOD. Los borradores conservan revisiones y las etapas
+Selección, Extracción, Tamizaje y Fraccionamiento consultan el OMOD. Los flujos experimentales requieren habilitación en el servidor. Los borradores conservan revisiones y las etapas
 confirmadas guardan los registros que corresponden a cada flujo. Ante un
 timeout, el cliente debe reconciliar el estado confirmado antes de reintentar.
 
-## Regresiones y verificación
+## Regresiones y verificación histórica
+
+Los resultados de esta sección corresponden a la versión anterior de la aplicación.
 
 Las pruebas del ESM cubren N−1/N/N+1, tildes, Unicode compuesto/descompuesto,
 emoji, CRLF, conservación y lectura de históricos, rechazo atómico,

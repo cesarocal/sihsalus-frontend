@@ -1,7 +1,7 @@
 import { openmrsFetch } from '@openmrs/esm-framework';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { transfusionRequestsMock } from '../mocks/transfusions.mock';
+import { transfusionRequestsMock } from '../../test/doubles/mocks/transfusions.mock';
 import type {
   RecipientSample,
   TransfusionDraft,

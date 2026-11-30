@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import english from '../../../translations/en.json';
 import spanish from '../../../translations/es.json';
 import { bloodBankPrivileges } from '../../access/blood-bank-privileges';
-import { createDisposalSignatoriesLoader } from '../../api/inventory.api';
-import { mockBloodBankApi } from '../../api/mock-blood-bank.api';
-import { createMockInventoryApi } from '../../api/mock-inventory.api';
+import { getDisposalSignatoryName } from '../../api/inventory.api';
+import { mockBloodBankApi } from '../../../test/doubles/api/mock-blood-bank.api';
+import { createMockInventoryApi } from '../../../test/doubles/api/mock-inventory.api';
 import { printDocument } from '../../shared/print-document';
 import { readDashboardShortcut } from '../dashboard/dashboard-shortcuts';
 import { componentTypes } from '../laboratory/fractionation/fractionation-rules';
@@ -16,7 +16,11 @@ import { disposalCauses } from './disposal-causes';
 import { DisposalAct, QualitySeals } from './inventory-documents.component';
 import { InventoryPage } from './inventory-page.component';
 import { newInventoryOperation } from './inventory-rules';
-import { disposalOperation, sealOperation, seedInventoryReadyUnits } from './inventory-test-fixtures';
+import {
+  disposalOperation,
+  sealOperation,
+  seedInventoryReadyUnits,
+} from '../../../test/doubles/sections/inventory/inventory-test-fixtures';
 import { InventoryWorkflow } from './inventory-workflow.component';
 import { intakeChecks } from './unit-intake/unit-intake.types';
 import type { IntakeDraft, IntakeReceipt, IntakeSubmission, IntakeWorkspace } from './unit-intake/unit-intake.types';
@@ -29,7 +33,6 @@ const sessionPerson = vi.hoisted(() => ({
 const allowedPrivileges = vi.hoisted(() => new Set<string>());
 
 vi.mock('@openmrs/esm-framework', () => ({
-  useConfig: () => ({ useMockData: false }),
   useSession: () => ({
     authenticated: true,
     user: {
@@ -818,12 +821,7 @@ describe('inventory selection, seals and disposal UI', () => {
     });
     const api = instance();
     const { units } = await api.inventory.list();
-    const unit = {
-      ...units[0],
-      component: 'Sangre total (DEMO)',
-      status: 'APTO' as const,
-      expiresAt: '16/11/2026',
-    };
+    const unit = { ...units[0], component: 'Sangre total', status: 'APTO' as const, expiresAt: '16/11/2026' };
     vi.spyOn(api.inventory, 'list').mockResolvedValue({
       operations: [],
       units: [
@@ -1614,16 +1612,9 @@ describe('inventory selection, seals and disposal UI', () => {
     vi.mocked(openmrsFetch)
       .mockResolvedValueOnce(respond('service-person', 'Rosa Torres'))
       .mockResolvedValueOnce(respond('epidemiology-person', 'Elena Díaz'));
-    await expect(
-      createDisposalSignatoriesLoader({
-        servicePersonUuid: 'service-person',
-        epidemiologyPersonUuid: 'epidemiology-person',
-      })(),
-    ).resolves.toEqual(signatories);
-    await expect(createDisposalSignatoriesLoader(undefined)()).resolves.toEqual({
-      serviceResponsible: '',
-      epidemiologyResponsible: '',
-    });
+    await expect(getDisposalSignatoryName('service-person')).resolves.toBe(signatories.serviceResponsible);
+    await expect(getDisposalSignatoryName('epidemiology-person')).resolves.toBe(signatories.epidemiologyResponsible);
+    await expect(getDisposalSignatoryName()).resolves.toBe('');
     expect(openmrsFetch).toHaveBeenCalledTimes(2);
     expect(openmrsFetch).toHaveBeenCalledWith(
       '/ws/rest/v1/person/service-person?v=custom:(uuid,preferredName:(display))',
