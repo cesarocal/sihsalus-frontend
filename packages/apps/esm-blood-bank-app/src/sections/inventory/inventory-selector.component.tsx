@@ -54,6 +54,7 @@ const inventoryScreeningColors: Record<InventoryUnit['screeningResult'], TagColo
 
 export function InventorySelector({
   units,
+  allowedStatuses,
   selected,
   kind,
   operationId,
@@ -72,6 +73,7 @@ export function InventorySelector({
   inventoryCardComponents,
 }: {
   units: InventoryUnit[];
+  allowedStatuses?: readonly InventorySummary['status'][];
   selected: InventorySummary[];
   kind?: InventoryOperation['kind'];
   operationId?: string;
@@ -92,9 +94,9 @@ export function InventorySelector({
   const [search, setSearch] = useState(shortcut?.unit || shortcut?.q || '');
   const [exactUnit, setExactUnit] = useState(shortcut?.unit ?? '');
   const [expiryDays, setExpiryDays] = useState(shortcut?.expires ?? 0);
-  const [sealOnly, setSealOnly] = useState(shortcut?.category === 'seal');
+  const [requestedSealOnly, setSealOnly] = useState(shortcut?.category === 'seal');
   const [component, setComponent] = useState('');
-  const [status, setStatus] = useState(shortcut?.status ?? '');
+  const [requestedStatus, setStatus] = useState(shortcut?.status ?? '');
   const [group, setGroup] = useState('');
   const [stockExpanded, setStockExpanded] = useState(true);
   useEffect(() => {
@@ -106,6 +108,8 @@ export function InventorySelector({
     setComponent('');
     setGroup('');
   }, [shortcut?.unit, shortcut?.q, shortcut?.status, shortcut?.expires, shortcut?.category]);
+  const status = allowedStatuses && !allowedStatuses.some((value) => value === requestedStatus) ? '' : requestedStatus;
+  const sealOnly = requestedSealOnly && (!allowedStatuses || allowedStatuses.includes('Sello pendiente'));
   const unavailable = busy || loading || failed;
   const hasFilters = !!(search || exactUnit || expiryDays || sealOnly || component || status || group);
   const clearFilters = () => {
@@ -139,10 +143,12 @@ export function InventorySelector({
     if (unit.component && !componentOptions.has(unitComponent(unit)))
       componentOptions.set(unit.component, unit.component);
   }
-  const statusOptions =
+  const defaultStatusOptions =
     kind === 'disposal'
       ? [...disposalEligibleStatuses, ...(operationId && selected.length ? ['En proceso de eliminación' as const] : [])]
       : (Object.keys(inventoryStatusKey) as InventorySummary['status'][]);
+  const statusOptions =
+    allowedStatuses?.filter((value) => defaultStatusOptions.includes(value)) ?? defaultStatusOptions;
   const eligible = (unit: InventoryUnit) =>
     sealWorkflow
       ? canSeal(unit)
@@ -150,6 +156,7 @@ export function InventorySelector({
   const candidates = units.filter((unit) =>
     sealWorkflow ? unit.status === 'Sello pendiente' : kind !== 'disposal' || eligible(unit),
   );
+  const componentLabel = (unit: InventoryUnit) => componentOptions.get(unitComponent(unit)) ?? unit.component;
   const filtered = candidates.filter(
     (unit) =>
       (!exactUnit || unit.id === exactUnit) &&
@@ -158,7 +165,9 @@ export function InventorySelector({
       (!component || unitComponent(unit) === component) &&
       (!status || unit.status === status) &&
       (!group || unit.bloodGroup.replace('−', '-').trim() === group) &&
-      normalizeSearch(`${unit.id} ${unit.originalCode} ${unit.component}`).includes(normalizeSearch(search)),
+      normalizeSearch(`${unit.id} ${unit.originalCode} ${unit.component} ${componentLabel(unit)}`).includes(
+        normalizeSearch(search),
+      ),
   );
   const visibleEligible = filtered.filter(eligible);
   const now = Date.now();
@@ -282,6 +291,7 @@ export function InventorySelector({
           'inventoryScreeningResult',
         ]}
         rows={filtered.map((unit) => {
+          const code = unit.id.startsWith('EXT-') ? unit.originalCode?.trim() || unit.id : unit.id;
           const expiring =
             !kind &&
             expiresSoon(unit.expiresAt, expiryWarningDays) &&
@@ -294,7 +304,7 @@ export function InventorySelector({
                 key="select"
                 id={`${prefix}-select-${unit.id}`}
                 hideLabel
-                labelText={`${t('fractionationSelect')} ${unit.id}`}
+                labelText={`${t('fractionationSelect')} ${code}`}
                 checked={selected.some((item) => item.id === unit.id)}
                 disabled={unavailable || (!eligible(unit) && !selected.some((item) => item.id === unit.id))}
                 onChange={(_event, { checked }) =>
@@ -305,8 +315,8 @@ export function InventorySelector({
                   )
                 }
               />,
-              unit.id,
-              unit.component,
+              code,
+              componentLabel(unit),
               unit.bloodGroup || '—',
               ...(!kind ? [unit.volume || '—'] : []),
               <div key="expiration">

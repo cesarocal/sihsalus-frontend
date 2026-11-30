@@ -191,6 +191,15 @@ function InventoryCards({ source, days, t }: { source: InventorySource | null; d
         const soon = units
           .filter((u) => expiresSoon(u.expiresAt, days))
           .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
+        const pendingSealCard = (
+          <Card
+            label={t('sealPending')}
+            description={t('sealPendingHelp')}
+            count={units.filter((unit) => unit.status === 'Sello pendiente').length}
+            to={dashboardLink('/inventory', { category: 'seal' })}
+            t={t}
+          />
+        );
         return (
           <>
             <Card
@@ -200,13 +209,11 @@ function InventoryCards({ source, days, t }: { source: InventorySource | null; d
               to={dashboardLink('/inventory', { status: 'APTO' })}
               t={t}
             />
-            <Card
-              label={t('sealPending')}
-              description={t('sealPendingHelp')}
-              count={units.filter((unit) => unit.status === 'Sello pendiente').length}
-              to={dashboardLink('/inventory', { category: 'seal' })}
-              t={t}
-            />
+            <RequirePrivilege privilege={p.inventoryIntake} fallback={pendingSealCard}>
+              <RequirePrivilege privilege={p.inventoryQualitySeal} hideUnauthorized>
+                {pendingSealCard}
+              </RequirePrivilege>
+            </RequirePrivilege>
             <Card
               label={t('expiringUnits')}
               description={t('expiringUnitsHelp')}

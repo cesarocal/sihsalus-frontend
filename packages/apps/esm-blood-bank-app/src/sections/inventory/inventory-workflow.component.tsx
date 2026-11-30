@@ -20,6 +20,7 @@ import { ProcessingModal } from '../../shared/processing-modal.component';
 import type { ProcessingTranslate } from '../../shared/processing-page.component';
 import { useLiveClock } from '../../shared/use-live-clock';
 import { WarningConfirmation } from '../../shared/warning-confirmation.component';
+import type { InventorySummary } from '../../types/blood-bank.types';
 import shared from '../applicant-selection/selection.scss';
 import { FractionationContent } from '../laboratory/fractionation/fractionation-content.component';
 import { localDateTime } from '../laboratory/screening/screening-rules';
@@ -38,6 +39,7 @@ import { QualitySealReprintDialog } from './quality-seal-reprint.component';
 
 export function InventoryWorkflow({
   initial,
+  allowedStatuses,
   units,
   api,
   onClose,
@@ -46,6 +48,7 @@ export function InventoryWorkflow({
   t,
 }: {
   initial: InventoryOperation;
+  allowedStatuses?: readonly InventorySummary['status'][];
   units: InventoryUnit[];
   api: InventoryApi;
   onClose: () => void;
@@ -348,6 +351,7 @@ export function InventoryWorkflow({
                   {isSeal && <p className={styles.help}>{t('inventorySealSelectionHelp')}</p>}
                   <InventorySelector
                     units={units}
+                    allowedStatuses={allowedStatuses}
                     selected={operation.units}
                     kind={operation.kind}
                     operationId={operation.id}

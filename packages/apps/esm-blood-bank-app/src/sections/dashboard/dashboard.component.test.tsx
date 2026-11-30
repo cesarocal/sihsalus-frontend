@@ -291,6 +291,20 @@ describe('personalized home and actionable shortcuts', () => {
     expect(list).toHaveBeenCalledTimes(2);
     expect(screen.getAllByRole('heading', { name: spanish.dashboard.laboratoryGroup })).toHaveLength(1);
   });
+  it.each([
+    [p.inventoryIntake, false],
+    [p.inventoryQualitySeal, true],
+  ] as const)('offers the seal shortcut only to the applicable inventory profile (%s)', async (privilege, visible) => {
+    grant(p.homeInventory, p.inventory, privilege);
+    show();
+    await screen.findByRole('link', { name: /^Unidades aptas:/ });
+    const link = screen.queryByRole('link', { name: /^Unidades pendientes de sello:/ });
+    if (visible) {
+      expect(link).toHaveAttribute('href', '/inventory?category=seal');
+    } else {
+      expect(link).not.toBeInTheDocument();
+    }
+  });
   it('opens inventory filtered to the exact alerted unit, supports direct reload and clearing the shortcut', async () => {
     grant(p.homeInventory, p.inventory);
     const view = render(<BloodBankApp api={mockBloodBankApi} />);

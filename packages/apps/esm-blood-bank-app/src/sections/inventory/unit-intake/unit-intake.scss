@@ -1,0 +1,85 @@
+@use "@carbon/layout";
+
+.componentSelect {
+  margin-block-start: layout.$spacing-05;
+}
+
+.componentPreview {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-04;
+  margin-block-start: layout.$spacing-04;
+
+  svg {
+    flex: none;
+  }
+}
+
+.receiptIdentity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: layout.$spacing-03;
+  overflow-wrap: anywhere;
+}
+
+.receiptUnits {
+  display: grid;
+  gap: layout.$spacing-03;
+  margin-block-start: layout.$spacing-04;
+  padding: 0;
+  list-style: none;
+}
+
+.receiptUnit {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-04;
+  padding: layout.$spacing-03 layout.$spacing-04;
+  border: 1px solid var(--cds-border-subtle);
+
+  svg {
+    flex: none;
+  }
+}
+
+.receiptUnitDetails {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.receiptBloodType {
+  display: flex;
+  flex-wrap: wrap;
+  gap: layout.$spacing-04;
+  margin-block-start: layout.$spacing-03;
+
+  > div {
+    display: flex;
+    gap: layout.$spacing-02;
+  }
+
+  dd {
+    font-weight: 600;
+  }
+}
+
+.receiptScreening {
+  display: grid;
+  gap: layout.$spacing-02;
+  margin-block-start: layout.$spacing-03;
+
+  dt {
+    font-weight: 600;
+  }
+
+  ul {
+    padding-inline-start: layout.$spacing-05;
+  }
+}
+
+.screeningEvidence {
+  display: grid;
+  gap: layout.$spacing-04;
+  min-inline-size: 0;
+}
