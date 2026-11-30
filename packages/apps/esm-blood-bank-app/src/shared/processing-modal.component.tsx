@@ -54,9 +54,9 @@ export function ProcessingModal({
   saveErrorText: string;
   onClose: () => void;
   onDraft?: () => Promise<boolean>;
-  onSaveBeforeExit: () => Promise<ExitSaveResult>;
+  onSaveBeforeExit?: () => Promise<ExitSaveResult>;
   onAdvance: () => void;
-  onPrevious: () => void;
+  onPrevious?: () => void;
   advanceLabel: string;
   advanceDisabled?: boolean;
   previousDisabled?: boolean;
@@ -150,7 +150,7 @@ export function ProcessingModal({
         <ModalFooter className={[styles.footer, footerClassName].filter(Boolean).join(' ')}>
           <div>{extraActions}</div>
           <div>
-            {step > 0 && (
+            {step > 0 && onPrevious && (
               <Button kind="secondary" disabled={saving || previousDisabled} onClick={onPrevious}>
                 {t('previous')}
               </Button>
@@ -179,7 +179,7 @@ export function ProcessingModal({
       {confirm && (
         <ExitConfirmation
           title={t('exitTitle')}
-          description={t('exitHelp')}
+          description={t(onSaveBeforeExit ? 'exitHelp' : 'exitDiscardHelp')}
           closeLabel={t('close')}
           saving={saving}
           saveErrorText={saveErrorText}

@@ -20,7 +20,7 @@ interface ExitConfirmationProps {
   saveErrorText: string;
   t: (key: string) => string;
   onCancel: () => void;
-  onSave: () => Promise<ExitSaveResult>;
+  onSave?: () => Promise<ExitSaveResult>;
   onExit: (result: Exclude<ExitSaveResult, 'failed'> | 'discarded') => void;
 }
 
@@ -47,7 +47,7 @@ export function ExitConfirmation({
   };
   const leave = async () => {
     if (busy) return;
-    if (!saveBeforeExit) {
+    if (!onSave || !saveBeforeExit) {
       onExit('discarded');
       return;
     }
@@ -69,15 +69,17 @@ export function ExitConfirmation({
       <ModalHeader title={title} iconDescription={closeLabel} closeModal={cancel} />
       <ModalBody>
         <p>{description}</p>
-        <div className={styles.exitOptions}>
-          <Checkbox
-            id={checkboxId}
-            labelText={t('saveBeforeExit')}
-            checked={saveBeforeExit}
-            disabled={busy}
-            onChange={(_event, { checked }) => setSaveBeforeExit(checked)}
-          />
-        </div>
+        {onSave && (
+          <div className={styles.exitOptions}>
+            <Checkbox
+              id={checkboxId}
+              labelText={t('saveBeforeExit')}
+              checked={saveBeforeExit}
+              disabled={busy}
+              onChange={(_event, { checked }) => setSaveBeforeExit(checked)}
+            />
+          </div>
+        )}
         {failed && <InlineNotification hideCloseButton kind="error" title={saveErrorText} />}
       </ModalBody>
       <ModalFooter>
@@ -86,7 +88,7 @@ export function ExitConfirmation({
         </Button>
         <Button
           type="button"
-          kind={saveBeforeExit ? 'primary' : 'danger'}
+          kind={onSave && saveBeforeExit ? 'primary' : 'danger'}
           disabled={busy}
           onClick={() => {
             void leave();

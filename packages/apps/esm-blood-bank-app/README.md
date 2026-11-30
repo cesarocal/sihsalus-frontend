@@ -82,6 +82,7 @@ El máximo de 500 unidades UTF-16 también se aplica a las observaciones de dete
   - `GET /ws/rest/v1/bloodbank/dashboard`
   - `GET /ws/rest/v1/bloodbank/donors`
   - `GET /ws/rest/v1/bloodbank/inventory`
+  - `GET|POST /ws/rest/v1/bloodbank/inventory/intakes`
   - `GET|POST /ws/rest/v1/bloodbank/applications`
   - `POST /ws/rest/v1/bloodbank/applications/admission`
   - `PUT /ws/rest/v1/bloodbank/applications/:uuid/draft`
@@ -265,9 +266,58 @@ Usa los mocks de procesamiento existentes de forma aditiva y mantiene sus datos.
 Ver [Fraccionamiento](src/sections/laboratory/fractionation/README.md) para los
 contratos propuestos de API/OMOD, referencias aportadas, límites y validación.
 
-## Inventario: sellos y eliminación
+## Inventario: ingreso, sellos y eliminación
 
-`/blood-bank/inventory` conserva su permiso de sección. Añade búsqueda, filtros
+`/blood-bank/inventory` conserva los privilegios de entrada al módulo y a
+Inventario. Las acciones usan permisos independientes de OpenMRS:
+
+| Perfil                  | Acción en Inventario | Privilegio adicional                              |
+| ----------------------- | -------------------- | ------------------------------------------------- |
+| Banco de Sangre tipo I  | **Ingresar unidad**  | `app:home.bancoSangre.inventario.ingresoUnidades` |
+| Banco de Sangre tipo II | **Sello de calidad** | `app:home.bancoSangre.inventario.selloCalidad`    |
+
+Un usuario con ambos permisos puede ver las dos acciones y los tres tipos de
+registro. En el perfil tipo I, **Historial de ingresos y actas de eliminación**
+permite consultar las recepciones y actas y continuar la revisión de un ingreso.
+En el perfil tipo II, el historial permite retomar sellos pendientes y solicitar
+reimpresiones.
+La API del OMOD valida los permisos de las operaciones.
+
+El filtro de estados de tipo I ofrece Cuarentena, Apta, No apta, En pruebas de
+compatibilidad, Reservada para transfusión, Devuelta · En evaluación, No apta
+para reemisión y En proceso de eliminación. Al ver todos los estados, las
+unidades mantienen la etiqueta de estado que devuelve el inventario.
+
+**Ingresar unidad** permite registrar unidades de origen externo desde
+Inventario. El primer paso, **Datos de recepción**, reúne el centro de
+procedencia y los datos comunes. **Guardar recepción y continuar** registra la
+cabecera **En proceso** en el historial y abre **Hemocomponentes recibidos**.
+El mismo usuario puede guardar el avance y retomarlo con **Continuar** en el
+historial de la sede. Cada bolsa tiene un código de origen, tipo de
+hemocomponente, grupo ABO y factor Rh. El número de documento y las pruebas
+de tamizaje marcadas se conservan por bolsa.
+
+Los seis controles calculan el resultado de la revisión. Una respuesta **No**
+marca la bolsa como **Rechazada** y exige un motivo. Los controles sin verificar
+dejan la bolsa **Observada** si ninguno es negativo. **Terminar ingreso** exige
+que cada bolsa esté aceptada o rechazada. La aceptación valida la vigencia y los
+datos de almacenamiento. El OMOD incorpora las bolsas aceptadas en el
+inventario de Banco de Sangre.
+
+Con `useMockData=false` se requiere el OMOD con los cambios de esquema
+`20261129-001-manual-unit-intake` a `20261129-004-manual-unit-intake-screening-doc`.
+Las rutas del ingreso se encuentran bajo `/ws/rest/v1/bloodbank/inventory`.
+
+- `GET /intakes` devuelve los centros, el historial y los borradores del usuario.
+- `PUT /intakes/{id}/draft` con `step: 1` registra la recepción y guarda el avance.
+- `POST /intakes` registra las bolsas en la misma recepción.
+- `GET /intakes/{id}/review` y `POST /intakes/{id}/close` permiten revisar y
+  terminar una recepción con bolsas registradas.
+
+En modo mock, el formulario guarda el historial y los borradores en la pestaña.
+Los permisos de las acciones se aplican en ambos modos.
+
+La sección ofrece búsqueda, filtros
 de componente/grupo/estado, selección múltiple y flujos de Sello de calidad y
 Eliminar unidades. Cada popup admite selección previa o búsqueda interna.
 El sello exige tamizaje original validado no reactivo e inspección manual.

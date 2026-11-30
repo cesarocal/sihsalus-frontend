@@ -16,6 +16,8 @@ export const bloodBankPrivileges = {
   fractionation: 'app:home.bancoSangre.laboratorio.fraccionamiento',
   transfers: 'app:home.bancoSangre.transferencias',
   inventory: 'app:home.bancoSangre.inventario',
+  inventoryIntake: 'app:home.bancoSangre.inventario.ingresoUnidades',
+  inventoryQualitySeal: 'app:home.bancoSangre.inventario.selloCalidad',
   transfusions: 'app:home.bancoSangre.transfusiones',
   settings: 'app:home.bancoSangre.parametrizacion',
 } as const;

@@ -19,6 +19,17 @@ export const inventoryStatusKey: Record<InventorySummary['status'], string> = {
   'Reservados para transfusión': 'inventoryReservedTransfusion',
 };
 
+export const intakeOnlyInventoryStatuses: readonly InventorySummary['status'][] = [
+  'Cuarentena',
+  'APTO',
+  'No apta',
+  'En pruebas de compatibilidad',
+  'Reservados para transfusión',
+  'Devuelta · En evaluación',
+  'No apta para reemisión',
+  'En proceso de eliminación',
+];
+
 // Mock states used until the configured stock-state concepts are available.
 export const disposalEligibleStatuses: ReadonlySet<InventorySummary['status']> = new Set([
   'Cuarentena',
